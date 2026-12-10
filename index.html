@@ -827,7 +827,7 @@ const ENTRIES = [
   { id: 'burrower', num: 'VIII', title: 'THE BURROWER',
     rule: 'It swims under the ground and strikes whatever <span class="red">STANDS STILL</span>. Keep moving. When the ground rumbles under you, get off that spot at once.',
     detail: 'It cannot dig through stone or water: the stream, the stone circle and the cabin porches are safe to stand on. When it misses, it stays up for a moment. That is the shot.',
-    extra: 'Watch for the moving mound of earth. That is where it is.' },
+    extra: 'Watch for the moving mound of earth. That is where it is. Keep it following you for long enough and it gets bored, sinks away, and leaves you alone for a while.' },
   { id: 'shade', num: 'IX', title: 'THE SHADE',
     rule: 'It lives in darkness and comes for you when your light goes out. <span class="red">KEEP YOUR FLASHLIGHT ON, AND POINT IT AT THE SHADE.</span> The beam drives it back. Lamps keep it away. The flash burns it.',
     detail: 'With your light on it creeps up from behind, where the beam is not. Turn around. Near it, batteries drain fast. Caught in the beam, its edges burn. That is the shot.',
@@ -2795,6 +2795,15 @@ function updBurrower(m, d, p, dt) {
       return 0.4;
     default:
       m.pose = 'idle';
+      // led around long enough, it gets bored: it sinks deep, swims off, and leaves you alone for a while
+      if (m.bored > 0) { m.bored -= dt; wander(m, 0.8 * dt, 10); return 0; }
+      m.follow = d < 15 ? (m.follow || 0) + dt : Math.max(0, (m.follow || 0) - dt * 0.5);
+      if (m.follow > 45) {
+        m.follow = 0; m.bored = 40 + Math.random() * 20;
+        SFX.rumble(pan, 0.6); toast('The rumbling under you sinks deeper and fades away. It has given up on you, for now.', 4);
+        const s = freeSpotNear(G.px, G.py, 28, 34, null, 0); if (s) { m.x = s[0]; m.y = s[1]; }
+        return 0;
+      }
       if (d > 0.6 && d < 45) fmove(m, G.px, G.py, (d > 12 ? 2.4 : 1.7) * dt);
       if (m.soundT <= 0 && d < 14) { m.soundT = 2.5 + Math.random() * 2; SFX.rumble(pan, v * 0.5); }
       if (d < 1.2 && G.stillT > 1.6 && m.cool <= 0 && !burrowSafe(G.px, G.py) && !G.mons.some(l => l.type === 'listener' && l.state === 'listen' && dist(l) < 24)) {
