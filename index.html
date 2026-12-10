@@ -492,6 +492,14 @@ function buildSprites() {
     for (let i = 0; i < 10; i++) { const x = 6 + R() * 20, y = 4 + R() * 30; P.line(x, y, x + R() * 6 - 3, y - 3 - R() * 3, b2); }
     P.line(16, 56, 17, 44, '#1d1712');
   }, 70 + k));
+  // a hunter's burrow: a dirt mound with a wooden hatch and an iron ring
+  SP.burrow = paint(26, 10, P => {
+    P.ell(13, 7, 12.5, 3.6, '#2a2016'); P.ell(13, 6.5, 11, 3, '#3a2c1c'); P.noise(2, 4, 22, 6, '#4a3a26', 0.3);
+    P.poly([[6, 7], [8, 3], [18, 3], [20, 7]], '#5a3e22');
+    P.line(7, 6, 19, 6, '#3a2814'); P.line(8, 4, 18, 4, '#6e4e2c'); P.line(11, 3, 10, 7, '#3a2814'); P.line(15, 3, 16, 7, '#3a2814');
+    P.px(13, 5, '#8a8478'); P.px(12, 5, '#5a5650'); P.px(14, 5, '#5a5650');
+    P.px(3, 5, '#2a3a1e'); P.px(4, 4, '#324626'); P.px(22, 5, '#2a3a1e'); P.px(23, 4, '#324626');
+  });
   SP.bush = paint(16, 12, P => { P.ell(8, 8, 7, 4.5, '#101a12'); P.ell(5, 6, 4, 3.5, '#16241a'); P.ell(11, 7, 3.5, 3, '#132017'); });
   SP.stone = paint(12, 24, P => { P.poly([[2, 23], [3, 3], [6, 0], [10, 2], [11, 23]], '#55534e'); P.noise(2, 1, 9, 22, '#3b3a36', 0.25); P.line(4, 8, 8, 10, '#2e2d2a'); });
   SP.stoneLit = paint(12, 24, P => { P.poly([[2, 23], [3, 3], [6, 0], [10, 2], [11, 23]], '#55534e'); P.noise(2, 1, 9, 22, '#3b3a36', 0.25); P.line(6, 5, 6, 12, '#f0c8ff'); P.line(4, 7, 8, 9, '#f0c8ff'); P.px(6, 14, '#f0c8ff'); });
@@ -718,7 +726,7 @@ const DIM = {
   pine: [3.4, -0.1], dead: [3.0, -0.1], bush: [0.6, -0.05], stone: [1.3, -0.05], stoneLit: [1.3, -0.05], portal: [3.0, 0.1],
   beam: [60, 0], cabin: [3.2, -0.2], cabinDoor: [1.0, 0], mapItem: [0.2, 0], nooses: [0.6, 0], lanterns: [0.25, 0],
   brokencam: [0.22, 0], cotton: [0.08, 0], holes: [0.1, -0.02], candles: [0.1, 0], rags: [1.4, 0], doll: [0.3, 0], hat: [0.3, 0], nest: [0.2, 0], shoe: [0.15, 0],
-  ritualStatue: [0.42, 0], bloodStatue: [0.55, 0], drawing: [0.2, 0]
+  ritualStatue: [0.42, 0], bloodStatue: [0.55, 0], drawing: [0.2, 0], burrow: [0.42, -0.06]
 };
 // height / base height of each new monster, and which pose set it draws from
 const NEWDIM = { lensman: [2.25, 0], listener: [0.95, 0], shade: [1.9, 0], tide: [1.0, 0.25], child: [0.78, 0], guest: [1.85, 0], magpie: [0.95, 0], pathkeeper: [1.75, 0] };
@@ -784,7 +792,7 @@ const ENTRIES = [
     detail: 'The cabins keep it out. From the hills you can see the faces swimming in it. That is the shot.',
     extra: 'It always fills the stream first. It never reaches the stone circle.' },
   { id: 'child', num: 'XI', title: 'THE COUNTING CHILD',
-    rule: 'It plays hide and seek. When you hear it counting, <span class="red">HIDE BEFORE IT REACHES TWENTY</span>: inside a cabin, or pressed right up against a tree trunk, facing the bark, with your flashlight OFF. She only looks when she reaches twenty: until then you can move, and use your light.',
+    rule: 'It plays hide and seek. When you hear it counting, <span class="red">HIDE BEFORE IT REACHES TWENTY</span>: inside a cabin, in a hunter\'s burrow with the hatch shut, or pressed right up against a tree trunk, facing the bark, with your flashlight OFF. She only looks when she reaches twenty: until then you can move, and use your light. Then she goes to <b>the last place you were out in the open</b> and searches around it, so hide away from there, and don\'t peek out of a burrow while she is close.',
     detail: 'If it does not find you, it giggles and peeks out to see where you went. That is the shot.',
     extra: 'If it finds you, run for a cabin: it will not follow you inside, and it gets bored after a while. It counts every couple of minutes. Faster as the moon rises.' },
   { id: 'guest', num: 'XII', title: 'THE GUEST',
@@ -1481,7 +1489,7 @@ window.addEventListener('keydown', e => {
       case 'KeyB': doBlink(); break;
       case 'KeyH': S.set.keysOff = !S.set.keysOff; applySettings(); save(); break;
       case 'KeyF': if (!G.manualOpen) fireFlash(true); break;
-      case 'KeyT': G.lightOn = !G.lightOn; SFX.click(); break;
+      case 'KeyT': if (G.burrow) toast('Not in here: the light would show through the cracks in the hatch.', 2.5); else { G.lightOn = !G.lightOn; SFX.click(); } break;
       case 'KeyN': if (R) { if (!R.hasMap) toast('You have no map. Someone mentioned leaving one in the first cabin.', 2.5); else { G.mapOpen = !G.mapOpen; SFX.page(); } } break;
       case 'Escape': if (G.manualOpen) toggleManual(); else pause(); break;
     }
@@ -1550,7 +1558,13 @@ function update(dt) {
   G.turnRate += (tr - G.turnRate) * Math.min(1, dt * 12);
   // ----- movement -----
   let fwd = 0, str = 0;
-  if (!reading) {
+  if (G.burrow) {
+    // in a burrow you can only lift the hatch (hold W) and look around
+    const B = G.burrow, want = !reading && (keys.KeyW || keys.ArrowUp) ? 1 : 0;
+    B.peek += (want - B.peek) * Math.min(1, dt * (want ? 4 : 7));
+    if (want && !B.creak) { B.creak = 1; SFX.creak(0, 0.4); } if (!want) B.creak = 0;
+    G.lightOn = false; if (B.peek < 0.5) G.camUp = false; G.pitch = clamp(G.pitch, -50, 50);
+  } else if (!reading) {
     if (keys.KeyW || keys.ArrowUp) fwd += 1; if (keys.KeyS || keys.ArrowDown) fwd -= 1;
     if (keys.KeyD) str += 1; if (keys.KeyA) str -= 1;
   }
@@ -1577,7 +1591,7 @@ function update(dt) {
     if (G.forest && isWater(G.px, G.py)) SFX.splash(); else if (G.forest) SFX.grassStep(run); else SFX.step(run);
   }
   G.noise = run || (G.forest && ml > 0 && isWater(G.px, G.py)) ? 1 : 0;
-  if (G.forest) G.camZ += (groundAt(G.px, G.py) + 0.55 - G.camZ) * Math.min(1, dt * 10);
+  if (G.forest) G.camZ += (groundAt(G.px, G.py) + (G.burrow ? 0.07 + G.burrow.peek * 0.2 : 0.55) - G.camZ) * Math.min(1, dt * 10);
   // ----- equipment -----
   if (G.lightOn && G.battery > 0) G.battery = Math.max(0, G.battery - dt / 240);
   if (G.ch < G.maxCh) { G.chT += dt; if (G.chT >= 8) { G.chT = 0; G.ch++; SFX.charged(); } }
@@ -1598,11 +1612,13 @@ function update(dt) {
   // ----- monsters -----
   let danger = 0, distort = 0;
   const mdt = dt * G.agg; // the rising moon makes everything faster
+  const shut = burrowShut();
   for (const m of G.mons) {
     if (m.gone || m.hidden) continue;
-    const d = dist(m), p = m.proj;
+    const rd = dist(m), p = m.proj;
     m.soundT -= dt;
-    if (G.forest && d > 30 && !NO_SLEEP.has(m.type)) continue; // far away: asleep
+    if (G.forest && rd > 30 && !NO_SLEEP.has(m.type)) continue; // far away: asleep
+    const d = shut && m.type !== 'child' ? 99 : rd; // shut in a burrow: nothing outside knows where you are
     if (m.type === 'hound') danger = Math.max(danger, updHound(m, d, p, mdt));
     else if (m.type === 'stillman') danger = Math.max(danger, updStill(m, d, p, mdt, lidClosed, reading));
     else if (m.type === 'widow') { const v = updWidow(m, d, p, mdt, lidClosed, reading); danger = Math.max(danger, v); distort = Math.max(distort, m.state === 'attack' ? 1 : m.g / 2); }
@@ -1932,7 +1948,9 @@ function takePhoto() {
 // what pressing E would do right now, for the on-screen prompt
 function useHint() {
   if (!G || G.mode !== 'play' || G.manualOpen || G.mapOpen || G.camUp) return '';
+  if (G.burrow) return G.burrow.peek > 0.5 ? 'Climb out' : 'Climb out (hold W to peek)';
   if (G.forest) {
+    if (nearBurrow()) return 'Hide in the burrow';
     if (Math.hypot(G.px - PORTAL.x, G.py - PORTAL.y) < 4.8) return 'Carve the stones';
     for (const c of CABINS) if (Math.hypot(G.px - c.x, G.py - c.y) < 3.4) return 'Enter ' + c.name;
   }
@@ -1955,7 +1973,9 @@ function updPrompt() {
   lastHint = h; if (h) $('promptTxt').textContent = h; $('prompt').classList.toggle('on', !!h);
 }
 function interact() {
+  if (G.burrow) { leaveBurrow(); return; }
   if (G.forest) {
+    const b = nearBurrow(); if (b) { enterBurrow(b); return; }
     if (Math.hypot(G.px - PORTAL.x, G.py - PORTAL.y) < 4.8) { hideReading(); showRitual(); return; }
     for (let i = 0; i < CABINS.length; i++) if (Math.hypot(G.px - CABINS[i].x, G.py - CABINS[i].y) < 3.4) { hideReading(); enterCabin(i); return; }
   }
@@ -2334,6 +2354,13 @@ function startForest(opts) {
   });
   const bloodLeft = [0, 1, 2, 3, 4].filter(i => !S.coll.blood.includes(i));
   if (bloodLeft.length) { const p = offPath(30); R.blood = { id: bloodLeft[0], x: p[0], y: p[1], up: false }; }
+  // hunter's burrows: holes with a wooden hatch, a few steps off the paths, spread out over the woods
+  const burrows = [];
+  for (let k = 0; k < 80 && burrows.length < 7; k++) {
+    const p = offPath(12);
+    if (burrows.some(b => Math.hypot(b[0] - p[0], b[1] - p[1]) < 15) || G.ents.some(e => (e.kind === 'pick' || e.kind === 'clue') && Math.hypot(e.x - p[0], e.y - p[1]) < 2)) continue;
+    burrows.push(p); addStatic('burrow', 'burrow', p[0], p[1]);
+  }
   // which tree stands in each tree cell, for trunk collision
   G.treeAt = new Int32Array(FW * FW).fill(-1);
   G.trees.forEach((t, i) => { const k = Math.floor(t.y) * FW + Math.floor(t.x); if (grid[k] === 2) G.treeAt[k] = i; });
@@ -2585,7 +2612,7 @@ function trunkDist(x, y) {
   return best;
 }
 function onPath(x, y) { return pathDist(x, y) < 1.8 || CABINS.some(c => Math.hypot(x - c.x, y - c.y) < 6.5) || Math.hypot(x - PORTAL.x, y - PORTAL.y) < 9 || Math.hypot(x - START.x, y - START.y) < 4; }
-function burrowSafe(x, y) { return isWater(x, y) || CABINS.some(c => Math.hypot(x - c.x, y - (c.y + 2)) < 3.2) || Math.hypot(x - PORTAL.x, y - PORTAL.y) < 7; }
+function burrowSafe(x, y) { return !!G.burrow || isWater(x, y) || CABINS.some(c => Math.hypot(x - c.x, y - (c.y + 2)) < 3.2) || Math.hypot(x - PORTAL.x, y - PORTAL.y) < 7; }
 function tideOn() { return !!(R && R.tide && R.tide.lvl > -50); }
 function tideAt(x, y) { return tideOn() && G.forest && groundAt(x, y) + 0.25 < R.tide.lvl; }
 function lightOnNow() { return G.lightOn && G.battery > 0.02; }
@@ -2596,7 +2623,7 @@ function fearsome(m) {
   if (m.type === 'hanged') return !!m.looked;
   if (m.type === 'guest') return !!m.indoor;
   if (m.type === 'pathkeeper') return false;
-  if (m.type === 'child') return m.state === 'seek' || m.state === 'found';
+  if (m.type === 'child') return m.state === 'seek' || m.state === 'found' || m.state === 'search';
   return true;
 }
 
@@ -2712,7 +2739,7 @@ function placeFace(m) {
 }
 function updTide(m, d, p, dt) {
   if (groundAt(m.x, m.y) + 0.2 > R.tide.lvl && !placeFace(m)) { m.hidden = true; return 0; }
-  const pin = tideAt(G.px, G.py);
+  const pin = tideAt(G.px, G.py) && !burrowShut();
   if (pin) {
     if (d > 0.8) fmove(m, G.px, G.py, 1.5 * dt);
     m.pose = d < 4 ? 'sig' : 'turn';
@@ -2729,9 +2756,28 @@ function updTide(m, d, p, dt) {
 function updChild(m, d, p, dt) {
   const C = R.child;
   if (m.state === 'found') { m.pose = 'sig'; m.t -= dt; if (m.t <= 0) { m.state = 'seek'; m.chase = 0; SFX.screamNew('child', panOf(m), 0.6); } return 0.9; }
+  if (m.state === 'search') {
+    const shutIn = burrowShut(), td = Math.hypot(m.tx - m.x, m.ty - m.y);
+    m.walk += dt;
+    if (!m.arr) { m.pose = 'idle'; fmove(m, m.tx, m.ty, 2.6 * dt); if (td < 1.2 || m.walk > 30) { m.arr = true; SFX.giggle(panOf(m), Math.max(0.2, volOf(m, 18))); } }
+    else {
+      m.t -= dt; m.pose = 'sig';
+      fmove(m, m.tx + Math.cos(G.time * 0.9) * 2.5, m.ty + Math.sin(G.time * 1.3) * 2.5, 1.1 * dt);
+      if (m.soundT <= 0) { m.soundT = 3 + Math.random() * 2; SFX.hum(panOf(m), volOf(m, 16) * 0.7); }
+      if (m.t <= 0) { m.state = 'wander'; toast('A disappointed little sigh, and she skips off into the trees. She did not find you.', 3.5); award('child'); return 0.2; }
+    }
+    if (shutIn && d < 1.6 && !m.knocked) { m.knocked = 1; SFX.knock(0.5); toast('Small knuckles tap on the hatch above you. Stay still.', 3); }
+    const peeking = G.burrow && !shutIn, exposed = !G.burrow && !hiddenAtTree();
+    if ((exposed && d < 10 && los(m.x, m.y, G.px, G.py)) || (peeking && d < 6)) {
+      m.state = 'found'; m.t = 0.9; SFX.screamNew('child', panOf(m), 0.7);
+      toast('<span class="red">"Found you!"</span> ' + (G.burrow ? 'Shut the hatch!' : 'Run for a cabin or a burrow!'), 2.5, true);
+    }
+    return d < 10 ? 0.6 : 0.3;
+  }
   if (m.state === 'seek') {
     // she is faster than you, but she gets bored: outlast her, or get inside a cabin
     m.pose = 'attack'; moveField(m, G.pf, 3.3 * dt, true); m.chase += dt;
+    if (burrowShut() && d < 1.8) { childGivesUp(m, 'Little feet stop on the hatch above you. A giggle, and she skips away.'); return 0.3; }
     if (d < 0.9) { die('child'); return 1; }
     if (m.chase > 12) { childGivesUp(m, 'She stops, giggles, and skips away. She got bored of chasing you.'); return 0.3; }
     return 1;
@@ -2762,14 +2808,17 @@ function childGivesUp(m, msg) {
   SFX.giggle(0, 0.7); toast(msg, 3);
 }
 function childSeek(C, ce, inside) {
-  const hidden = inside || hiddenAtTree();
+  const hidden = inside || hiddenAtTree() || burrowShut();
   C.state = 'wait'; C.t = (100 + Math.random() * 40) / ((F ? F.G : G).agg || 1);
   if (hidden) {
-    SFX.giggle(0, 0.9); toast('"Ready or not!" ...She did not find you.', 3); award('child');
-    if (!inside && ce) { const s = freeSpotNear(G.px, G.py, 4, 6, G.ang, 2.0); if (s) { ce.x = s[0]; ce.y = s[1]; } ce.state = 'peek'; ce.t = 7; }
+    SFX.giggle(0, 0.9);
+    if (inside || !ce) { toast('"Ready or not!" ...She did not find you.', 3); award('child'); return; }
+    // she heads for the last place you were out in the open, and looks around there
+    ce.state = 'search'; ce.tx = C.lx != null ? C.lx : G.px; ce.ty = C.ly != null ? C.ly : G.py; ce.t = 14; ce.arr = false; ce.walk = 0; ce.knocked = 0;
+    toast('"Ready or not!" Little footsteps head for where you were last out in the open. Stay hidden.', 4);
     return;
   }
-  SFX.screamNew('child', 0, 0.7); toast('<span class="red">"Found you!"</span> Run for a cabin!', 2.5, true);
+  SFX.screamNew('child', 0, 0.7); toast('<span class="red">"Found you!"</span> Run for a cabin or a burrow!', 2.5, true);
   if (ce) { const s = freeSpotNear(G.px, G.py, 7, 8, G.ang + Math.PI, 2.0); if (s) { ce.x = s[0]; ce.y = s[1]; } ce.state = 'found'; ce.t = 0.9; }
   else die('child');
 }
@@ -2880,7 +2929,7 @@ function updArrivals(dt) {
     else if (T.state === 'fall') { T.lvl = T.low + (T.high - T.low) * Math.max(0, T.t) / 12; if (T.t <= 0) { T.state = 'out'; T.lvl = -99; T.t = (80 + Math.random() * 40) / agg; } }
     if (!inside) {
       for (const m of G.mons) if (m.type === 'tide') { if (!tideOn()) m.hidden = true; else if (m.hidden) m.hidden = !placeFace(m); }
-      if (tideAt(G.px, G.py)) {
+      if (tideAt(G.px, G.py) && !burrowShut()) {
         T.exp += dt; danger = Math.max(danger, 0.5 + T.exp / 18);
         if (T.exp > 1 && !T.warned) { T.warned = 1; toast('<span class="red">The fog is full of hands. Get to high ground!</span>', 3); }
         if (Math.random() < dt * 0.8) SFX.whisper(Math.random() * 2 - 1, 0.7);
@@ -2893,10 +2942,11 @@ function updArrivals(dt) {
   if (C) {
     const ce = fg.mons.find(m => m.type === 'child');
     // she won't follow you indoors
-    if (inside && ce && (ce.state === 'seek' || ce.state === 'found')) childGivesUp(ce, 'Little footsteps stop at the door. A giggle, then nothing. She has gone.');
+    if (inside && ce && (ce.state === 'seek' || ce.state === 'found' || ce.state === 'search')) childGivesUp(ce, 'Little footsteps stop at the door. A giggle, then nothing. She has gone.');
     C.t -= dt;
-    if (C.state === 'wait' && C.t <= 0) { C.state = 'count'; C.n = 0; C.nt = 0.5; if (!C.told) { C.told = 1; toast('Somewhere in the trees, a little girl starts counting.', 4); } }
+    if (C.state === 'wait' && C.t <= 0) { C.state = 'count'; C.n = 0; C.nt = 0.5; if (inside) { const c = CABINS[G.cabin]; C.lx = c.x; C.ly = c.y + 2.6; } else { C.lx = G.px; C.ly = G.py; } if (!C.told) { C.told = 1; toast('Somewhere in the trees, a little girl starts counting.', 4); } }
     else if (C.state === 'count') {
+      if (!inside && !hiddenAtTree() && !burrowShut()) { C.lx = G.px; C.ly = G.py; }
       C.nt -= dt; danger = Math.max(danger, 0.2 + C.n / 40);
       if (C.nt <= 0) {
         C.n++; C.nt = 0.75 / agg;
@@ -2933,7 +2983,7 @@ function updArrivals(dt) {
   if (K) {
     if (!K.on && R.phase >= 2) { K.on = true; SFX.rootCreak(0, 0.8); toast('The roots under the trees begin to creak.', 4); }
     const roots = fg.mons.find(m => m.isRoots);
-    if (K.on && !inside && !onPath(G.px, G.py)) {
+    if (K.on && !inside && !G.burrow && !onPath(G.px, G.py)) {
       K.offT += dt; danger = Math.max(danger, K.offT / 3.2);
       if (K.offT > 0.5 && Math.random() < dt * 2) SFX.rootCreak(0, 0.5);
       if (roots) { roots.hidden = K.offT < 0.8; roots.x = G.px + Math.cos(G.ang) * 0.9; roots.y = G.py + Math.sin(G.ang) * 0.9; roots.pose = 'sig'; }
@@ -3073,6 +3123,7 @@ function drawWoodsMap() {
   let h = `<div class="mt" style="${pct(x0, y0 - 14)}">THE HOLLOW WOODS · N to close</div>`;
   CABINS.forEach((c, i) => { const read = R.read[i]; h += `<div class="ml ${read ? 'read' : ''}" style="${pct(x0 + c.x * k, y0 + c.y * k + 3)}">${c.name.replace(/^The /, '')}${read ? ' ✓' : ''}</div>`; });
   h += `<div class="ml stones" style="${pct(x0 + PORTAL.x * k, y0 + PORTAL.y * k + 6)}">The stones</div>`;
+  ctx.fillStyle = '#6a4220'; for (const e of G.ents) if (e.kind === 'burrow') ctx.fillRect(x0 + e.x * k - 1.5, y0 + e.y * k - 1.5, 3, 3);
   const B = R.blood; if (B && B.up && !B.taken) { ctx.fillStyle = '#ff2a10'; ctx.fillRect(x0 + B.x * k - 2, y0 + B.y * k - 2, 4, 4); h += `<div class="ml stones" style="${pct(x0 + B.x * k, y0 + B.y * k + 3)}">Blood statue</div>`; }
   if ($('mapLabels').innerHTML !== h) $('mapLabels').innerHTML = h;
 }
@@ -3367,7 +3418,7 @@ const ACH = [
   { id: 'first', name: 'First Exposure', text: 'Reveal a rune with a good photograph.' },
   { id: 'lensman', name: 'Through the Lens', text: 'Reveal the Lensman\'s rune.' },
   { id: 'guest', name: "Nobody's Home", text: 'Slip out of a cabin after the Guest has started knocking.' },
-  { id: 'child', name: 'Ready or Not', text: 'Stay hidden until the Counting Child reaches twenty.' },
+  { id: 'child', name: 'Ready or Not', text: 'Stay hidden from the Counting Child until she gives up looking.' },
   { id: 'magpie', name: 'Finders Keepers', text: 'Photograph the Magpie and get back what it stole.' },
   { id: 'clean', name: 'Steady Hand', text: 'Shut the gate without a single wrong carving.' },
   { id: 'nomap', name: 'Off the Map', text: 'Shut the gate without picking up the map.' },
@@ -3431,6 +3482,35 @@ function collected() {
   if (S.coll.ritual.length >= POOL.length) award('ritualAll');
   if (S.coll.blood.length >= BLOOD_N) award('bloodAll');
   if (S.coll.draw.length >= DRAWINGS.length) award('drawAll');
+}
+/* ---------- hunter's burrows: a hole with a wooden hatch ---------- */
+function burrowShut() { return !!(G && G.burrow && G.burrow.peek < 0.35); }
+function nearBurrow() { if (!G || !G.forest) return null; for (const e of G.ents) if (e.kind === 'burrow' && !e.hidden && dist(e) < 1.3) return e; return null; }
+function enterBurrow(b) {
+  hideReading();
+  G.burrow = { e: b, peek: 0, creak: 0 }; b.hidden = true;
+  G.px = b.x; G.py = b.y; G.lightOn = false; G.camUp = false; G.pitch = clamp(G.pitch, -50, 50);
+  SFX.creak(0, 0.7); SFX.door();
+  if (!S.keys.burrow) { S.keys.burrow = 1; save(); toast('You drop into the hunter\'s burrow and pull the hatch shut. While it is shut, nothing outside knows you are here. Hold W to lift it and peek. E to climb out.', 6); }
+}
+function leaveBurrow() {
+  const B = G.burrow; if (!B) return;
+  B.e.hidden = false; G.burrow = null;
+  for (const a of [G.ang, G.ang + Math.PI / 2, G.ang - Math.PI / 2, G.ang + Math.PI]) { const x = B.e.x + Math.cos(a) * 0.9, y = B.e.y + Math.sin(a) * 0.9; if (!pblock(x, y)) { G.px = x; G.py = y; break; } }
+  SFX.creak(0, 0.7);
+}
+// the view from inside: the underside of the hatch above, the dirt rim below, and the gap between them
+function drawBurrowView() {
+  const B = G && G.burrow; if (!B) return;
+  const p = B.peek, mid = H * 0.56, top = Math.round(mid - 2 - p * (mid - 16)), bot = Math.round(mid + 2 + p * 36);
+  ctx.fillStyle = '#24170b'; ctx.fillRect(0, 0, W, top);
+  ctx.fillStyle = '#100a04'; for (let x = 12; x < W; x += 34) ctx.fillRect(x, 0, 2, top);
+  ctx.fillStyle = '#2e1d0e'; for (let x = 26; x < W; x += 34) ctx.fillRect(x, 0, 1, top);
+  ctx.fillStyle = '#4a3018'; ctx.fillRect(0, top - 3, W, 2); ctx.fillStyle = '#060402'; ctx.fillRect(0, top - 1, W, 1);
+  if (p < 0.35) { ctx.fillStyle = 'rgba(160,150,130,0.25)'; for (let x = 40; x < W; x += 68) ctx.fillRect(x, top - 6, 1, 2); }
+  ctx.fillStyle = '#140e07'; ctx.fillRect(0, bot, W, H - bot);
+  ctx.fillStyle = '#2c2010'; ctx.fillRect(0, bot, W, 2);
+  ctx.fillStyle = '#17240f'; for (let x = 3; x < W; x += 7) ctx.fillRect(x, bot - 1 - ((x * 7) % 3), 1, 2 + ((x * 7) % 3));
 }
 // the blood statue comes up out of the ground once the moon starts to turn red (minute 9)
 function raiseBlood() {
@@ -3704,7 +3784,7 @@ function showHelp() {
   <b>Click / ENTER</b><span>Take a photo (camera raised)</span>
   <b>F</b><span>Fire the flash without taking a photo (it blinds some creatures). Photos use the flash by themselves when they need it.</span>
   <b>T</b><span>Flashlight on/off</span>
-  <b>E</b><span>Examine clues, read notes, open doors, carve runes at the stones</span>
+  <b>E</b><span>Examine clues, read notes, open doors, hide in a hunter\'s burrow (hold W inside to peek out), carve runes at the stones</span>
   <b>N</b><span>Map (once you find it)</span>
   <b>TAB / M</b><span>Open the manual — link clues to entries to learn the rules</span>
   <b>B</b><span>Blink (rests your eyes; matters for some creatures)</span>
@@ -3876,7 +3956,7 @@ function loop(now) {
   if (G.mode === 'play') {
     update(G.manualOpen ? dt * 0.3 : dt); // reading slows the world down, but does not stop it
     if (G.mode !== 'play') return;
-    renderWorld(); post(); ctx.putImageData(img, 0, 0);
+    renderWorld(); post(); ctx.putImageData(img, 0, 0); drawBurrowView();
     if (G.pendingShot) { capture(G.pendingShot); G.pendingShot = null; }
     overlay(); updateHUD();
   } else if (G.mode === 'jump') renderJump(dt);
