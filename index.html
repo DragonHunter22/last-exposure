@@ -74,11 +74,33 @@ button.primary{font-size:1.15em;padding:.6em 2em;border-color:#c9a46a;background
 #panel[data-view="title"]{background:linear-gradient(90deg,rgba(0,0,0,.9) 0%,rgba(0,0,0,.8) 38%,rgba(0,0,0,.3) 52%,rgba(0,0,0,0) 62%);align-items:flex-start;text-align:left;padding-left:4%}
 #panel[data-view="title"]>*{max-width:44%;margin-left:0;margin-right:0}
 #panel[data-view="title"] .letter,#panel[data-view="title"] .tip{max-width:44%}
-#panel[data-view="title"] h1{font-size:2.3em;letter-spacing:.18em}
-#panel[data-view="title"] .letter{font-size:.92em;margin:.5em 0 .8em}
-#panel[data-view="title"] button.primary{min-width:15em;text-align:left;margin:.2em 0 .5em}
-#panel[data-view="title"] .tmenu{display:grid;grid-template-columns:1fr 1fr;gap:.35em;width:44%;max-width:44%}
-#panel[data-view="title"] .tmenu button{margin:0;text-align:left;font-size:.85em;padding:.4em .8em;background:rgba(26,20,16,.85)}
+/* title: a flickering, misregistered print title, a wooden trail sign to start, and viewfinder-framed choices */
+#panel[data-view="title"] h1{font-family:Georgia,"Times New Roman",serif;font-weight:bold;font-size:2.5em;letter-spacing:.14em;color:#ece2c8;margin:.1em 0 0;
+  text-shadow:2px 1px 0 rgba(170,24,12,.8),-1px 0 0 rgba(110,80,220,.45),0 0 22px rgba(130,0,0,.55);animation:tflick 9s infinite steps(1)}
+@keyframes tflick{0%,90%,100%{opacity:1}91%{opacity:.45}92%{opacity:1}95%{opacity:.75}96%{opacity:1}}
+#panel[data-view="title"] .kicker{display:inline-block;margin:.5em 0 0;padding:.15em .6em;border:2px solid #b8382a;color:#e05a48;font-size:.72em;font-weight:bold;letter-spacing:.3em;transform:rotate(-2deg);opacity:.9}
+#panel[data-view="title"] .letter{font-size:.92em;margin:.7em 0 .9em}
+#panel[data-view="title"] button.primary{position:relative;min-width:0;margin:.3em 0 .9em .2em;padding:.75em 2.4em .7em 2.6em;border:0;transform:rotate(-1.2deg);
+  font-family:Georgia,"Times New Roman",serif;font-weight:bold;font-size:1.15em;letter-spacing:.14em;text-transform:uppercase;color:#f4e6c4;text-shadow:0 2px 0 #1a0e06;
+  background:radial-gradient(circle at 1.1em 50%,#2a2420 0 2.5px,#8a8070 3px 4px,transparent 4.5px),radial-gradient(circle at calc(100% - 1.1em) 50%,#2a2420 0 2.5px,#8a8070 3px 4px,transparent 4.5px),
+    repeating-linear-gradient(0deg,rgba(0,0,0,.16) 0 1px,transparent 1px 5px,rgba(255,210,150,.05) 5px 6px,transparent 6px 11px),linear-gradient(180deg,#714a28,#53351c 55%,#3c2614);
+  clip-path:polygon(0 5px,5px 5px,5px 0,calc(100% - 5px) 0,calc(100% - 5px) 5px,100% 5px,100% calc(100% - 5px),calc(100% - 5px) calc(100% - 5px),calc(100% - 5px) 100%,5px 100%,5px calc(100% - 5px),0 calc(100% - 5px));
+  box-shadow:inset 0 2px 0 rgba(255,220,160,.22),inset 0 -3px 0 rgba(0,0,0,.45);transition:filter .12s,transform .12s}
+#panel[data-view="title"] button.primary:hover,#panel[data-view="title"] button.primary:focus-visible{filter:brightness(1.25) saturate(1.1);transform:rotate(-.4deg) translateX(3px);outline:none;
+  box-shadow:inset 0 0 0 2px #f0cf8a,inset 0 0 0 4px rgba(0,0,0,.6),inset 0 2px 0 rgba(255,220,160,.22)}
+#panel[data-view="title"] .tmenu{display:grid;grid-template-columns:1fr 1fr;gap:.15em .6em;width:44%;max-width:44%}
+#panel[data-view="title"] .tmenu button{position:relative;margin:0;text-align:left;font-family:Georgia,"Times New Roman",serif;font-size:.92em;letter-spacing:.04em;padding:.5em .9em;background:none;border:0;color:#d4c7a8}
+#panel[data-view="title"] .tmenu button::before{content:'';position:absolute;inset:0;opacity:0;transition:opacity .1s;pointer-events:none;
+  background:linear-gradient(#efe0b8,#efe0b8) top left/9px 2px,linear-gradient(#efe0b8,#efe0b8) top left/2px 9px,linear-gradient(#efe0b8,#efe0b8) top right/9px 2px,linear-gradient(#efe0b8,#efe0b8) top right/2px 9px,
+    linear-gradient(#efe0b8,#efe0b8) bottom left/9px 2px,linear-gradient(#efe0b8,#efe0b8) bottom left/2px 9px,linear-gradient(#efe0b8,#efe0b8) bottom right/9px 2px,linear-gradient(#efe0b8,#efe0b8) bottom right/2px 9px;background-repeat:no-repeat}
+#panel[data-view="title"] .tmenu button::after{content:'';position:absolute;right:.7em;top:50%;width:6px;height:6px;margin-top:-3px;border-radius:50%;background:#e0281a;opacity:0}
+#panel[data-view="title"] .tmenu button:hover,#panel[data-view="title"] .tmenu button:focus-visible{color:#fff6e0;background:rgba(239,224,184,.07);outline:none}
+#panel[data-view="title"] .tmenu button:hover::before,#panel[data-view="title"] .tmenu button:focus-visible::before{opacity:1}
+#panel[data-view="title"] .tmenu button:hover::after,#panel[data-view="title"] .tmenu button:focus-visible::after{opacity:1;animation:rec 1s infinite steps(1)}
+@keyframes rec{50%{opacity:.15}}
+#panel[data-view="title"] .cnt{color:#a8987a;font-size:.85em;margin-left:.3em}
+button:focus-visible{outline:2px solid #f0cf8a;outline-offset:2px}
+@media (prefers-reduced-motion: reduce){#panel[data-view="title"] h1,#panel[data-view="title"] .tmenu button::after{animation:none!important}#panel[data-view="title"] button.primary{transition:none}}
 #panel .spacer{flex:1 0 2%}
 #manual{position:absolute;inset:4% 5%;display:none;background:#c9b994;color:#2a1f14;padding:2% 3%;box-sizing:border-box;overflow:auto;font-family:Georgia,"Times New Roman",serif;box-shadow:0 0 0 3px #3a2a1a,0 0 40px #000}
 #manual h2{margin:.1em 0 .3em;letter-spacing:.15em}
@@ -3563,6 +3585,13 @@ function panel(html, view) {
   const p = $('panel'); p.innerHTML = '<div class="spacer"></div>' + html + '<div class="spacer"></div>'; p.style.display = 'flex'; p.scrollTop = 0; p.dataset.view = view || '';
   $('hud').style.display = 'none'; $('manual').style.display = 'none'; unlock();
 }
+// arrow keys move between a menu's buttons, like a game menu (Tab still works too)
+$('panel').addEventListener('keydown', e => {
+  if (!/^Arrow(Up|Down|Left|Right)$/.test(e.code) || (e.target.tagName === 'INPUT')) return;
+  const bs = [...$('panel').querySelectorAll('button:not([disabled])')]; if (!bs.length) return;
+  const i = bs.indexOf(document.activeElement), back = e.code === 'ArrowUp' || e.code === 'ArrowLeft';
+  bs[i < 0 ? 0 : (i + (back ? -1 : 1) + bs.length) % bs.length].focus(); e.preventDefault();
+});
 function hidePanel() { $('panel').style.display = 'none'; try { cv.focus({ preventScroll: true }); } catch (e) { } }
 $('panel').addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
@@ -3592,11 +3621,12 @@ function act(a, arg) {
 function showTitle() {
   if (AU.amb) AU.amb.gain.setTargetAtTime(0.02, AU.ctx.currentTime, 1);
   const st = S.forest;
-  panel(`<h1>LAST EXPOSURE</h1><p class="sub">THE HOLLOW WOODS</p>
+  const cnt = (a, b) => `<span class="cnt">${a}/${b}</span>`;
+  panel(`<h1>LAST EXPOSURE</h1><p class="kicker">THE HOLLOW WOODS</p>
   <div class="letter">Someone lit the old stone circle on the hill. Three things came through the gate. Photograph each creature to reveal its rune, work out which three came through, and carve their runes at the stones before the blood moon.</div>
   ${touchOnly() ? '<p class="red">This game needs a keyboard and mouse. It can\'t be played on a phone or tablet.</p>' : ''}
   <button data-act="forest" class="primary">Enter the woods</button>
-  <div class="tmenu"><button data-act="shared">Today's night &amp; codes</button><button data-act="help">How to play</button><button data-act="best">Bestiary (${S.shot.length}/${POOL.length})</button><button data-act="coll">Collection (${collCount()}/${COLL_MAX})</button><button data-act="ach">Achievements (${achCount()}/${ACH.length})</button><button data-act="settings">Settings</button></div>
+  <div class="tmenu"><button data-act="shared">Today's night</button><button data-act="help">How to play</button><button data-act="best">Bestiary ${cnt(S.shot.length, POOL.length)}</button><button data-act="coll">Collection ${cnt(collCount(), COLL_MAX)}</button><button data-act="ach">Achievements ${cnt(achCount(), ACH.length)}</button><button data-act="settings">Settings</button></div>
   <p class="sub" style="margin-top:.8em">${st.runs ? `Nights survived: ${st.wins} of ${st.runs}${st.best ? ' · Best time ' + fmtT(st.best) : ''} · ` : ''}Best played with headphones, in the dark.</p>
   <p class="save">${saveStatus()}</p><div id="gsiBtn"></div>`, 'title');
   renderGsi();
