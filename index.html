@@ -845,7 +845,7 @@ const ENTRIES = [
     detail: 'Out in the woods it does not care about you at all. It only wants to come inside. Catch it at a door, knocking. That is the shot.',
     extra: 'It always knocks three times. Count them. If it does get in, it stands in the doorway for a moment before it moves. Dodge past it and out.' },
   { id: 'magpie', num: 'XIII', title: 'THE MAGPIE',
-    rule: 'It will not kill you. It steals: film, flash charge, batteries, your map. <span class="red">PHOTOGRAPH IT AND IT DROPS WHAT IT TOOK.</span>',
+    rule: 'It will not kill you. It steals: film, flash charge, batteries, your map. <span class="red">PHOTOGRAPH IT AND IT DROPS WHAT IT TOOK.</span> A photo sends it flying far off, and it leaves you alone for a while.',
     detail: 'It only comes for you from behind. Keep turning around and it keeps its distance. With your things in its claws, it is the shot.',
     extra: 'Everything else in these woods gets worse without a flash.' },
   { id: 'pathkeeper', num: 'XIV', title: 'THE PATHKEEPER',
@@ -2979,8 +2979,12 @@ function updMagpie(m, d, p, dt) {
       if (d > 24) m.state = 'wander';
       break;
     case 'flee':
-      m.pose = m.loot ? 'sig' : 'idle'; awayFrom(m, 3.6, dt); m.t -= dt;
-      if (m.t <= 0) m.state = m.loot ? 'perch' : 'wander';
+      m.pose = m.loot ? 'sig' : 'idle'; awayFrom(m, m.far ? 6 : 3.6, dt); m.t -= dt;
+      if (m.t <= 0) {
+        m.state = m.loot ? 'perch' : 'wander';
+        // photographed: it flew off for good, out of sight, and has lost you
+        if (m.far) { m.far = false; if (d < 28) { const s = freeSpotNear(G.px, G.py, 30, 36, null, 0); if (s) { m.x = s[0]; m.y = s[1]; } } }
+      }
       break;
     case 'perch':
       // it hangs around with your things, just out of reach
@@ -3006,11 +3010,13 @@ function steal(m) {
   m.loot = { k, amt }; m.state = 'flee'; m.t = 4; m.cool = 30;
   SFX.caw(panOf(m), 1); toast(`Something snatches ${label} from behind you!`, 3);
 }
+// a photo sends it flying: far away, fast, and it won't come looking for you again for a good while
+function scareMagpie(m) { m.state = 'flee'; m.t = 4; m.far = true; m.cool = 50; SFX.caw(panOf(m), 1); }
 function dropLoot(m) {
   const L = m.loot; if (!L) return;
   if (L.k === 'film') G.film += L.amt; else if (L.k === 'flash') G.ch = Math.min(G.maxCh, G.ch + L.amt);
   else if (L.k === 'battery') G.battery = Math.min(1, G.battery + L.amt); else if (R) R.hasMap = true;
-  m.loot = null; m.state = 'flee'; m.t = 2.5; m.cool = 25; award('magpie');
+  m.loot = null; scareMagpie(m); award('magpie');
   SFX.caw(panOf(m), 1);
   setTimeout(() => G && G.mode === 'play' && toast('The Magpie shrieks and drops what it took. You get it back.', 3), 900);
 }
@@ -3454,7 +3460,8 @@ function capture(shot) {
     const p = e.proj; if (!p || !p.on) continue;
     const visW = Math.min(p.right, W - 16) - Math.max(p.left, 16);
     if (visW < p.sw * 0.25) continue;
-    if (e.type === 'magpie' && e.loot && p.tY < 12) dropLoot(e); // caught on film: it lets go
+    // caught on film: it lets go of anything it took, and flies far off
+    if (e.type === 'magpie' && p.tY < 14) { if (e.loot) dropLoot(e); else if (e.state !== 'flee' || !e.far) { scareMagpie(e); toast('The Magpie shrieks at the flash of the shutter and flies off into the dark.', 3); } }
     const lit = litFor(e, p) || (shot.flash && p.tY < 7);
     const r = judgeSubject(e, p, shot, blurry, lit, visW < p.sw * 0.6);
     types.add(e.type);
