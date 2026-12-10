@@ -65,6 +65,10 @@ button.primary{font-size:1.15em;padding:.6em 2em;border-color:#c9a46a;background
 #hudBot{position:absolute;bottom:2.5%;left:2.5%;right:2.5%;display:flex;gap:4%}
 #hEye{position:absolute;bottom:9%;left:0;right:0;text-align:center}
 #hScore.ok{color:#9fd08a}
+#print{position:absolute;right:3%;bottom:16%;width:17%;padding:3px 3px 12px;background:#e6dfcc;box-shadow:0 3px 10px rgba(0,0,0,.7);transform:translateY(40%) rotate(4deg);opacity:0;transition:opacity .25s,transform .45s ease-out;pointer-events:none}
+#print.on{opacity:1;transform:translateY(0) rotate(4deg)}
+#print img{display:block;width:100%;image-rendering:pixelated;filter:brightness(2.6) contrast(.15) sepia(.5) blur(1px)}
+#print.dev img{transition:filter 1.6s ease-in;filter:none}
 #toast{position:absolute;bottom:17%;left:5%;right:5%;text-align:center;color:#f0e4c4;opacity:0;transition:opacity .3s}
 #reading{position:absolute;left:14%;right:14%;top:10%;background:rgba(14,11,8,.9);border:1px solid #6a5440;padding:1em 1.2em;display:none;color:#e0d4b8;font-size:.95em;line-height:1.4}
 #reading b{display:block;color:#c9a46a;margin-bottom:.4em}
@@ -190,6 +194,7 @@ button.link{background:none;border:none;padding:0 .2em;margin:0;color:#c9a46a;te
    <div id="caps"></div>
    <div id="clickLook"><span>Click the game to look around with the mouse</span></div>
    <div id="toast"></div>
+   <div id="print" aria-hidden="true"><img alt=""></div>
    <div id="reading"></div>
    <div id="hudBot"><span id="hFilm"></span><span id="hFlash"></span><span id="hBat"></span></div>
   </div>
@@ -1163,7 +1168,18 @@ function tone(freq, dur, type, vol, slide, pan, delay) {
 }
 const SFX = {
   step(run) { nz(0.07, 'lowpass', run ? 650 : 450, 1, run ? 0.16 : 0.09); },
-  shutter() { nz(0.025, 'highpass', 3000, 1, 0.45); nz(0.04, 'bandpass', 1800, 2, 0.3, null, 0.07); },
+  shutter() {
+    nz(0.012, 'highpass', 4200, 1, 0.55); tone(2600, 0.02, 'square', 0.05, 1800);            // first curtain: a sharp tick
+    nz(0.05, 'lowpass', 520, 1.2, 0.5, null, 0.012); tone(130, 0.06, 'sine', 0.22, 70, null, 0.012); // the mirror slap
+    nz(0.018, 'highpass', 3600, 1, 0.45, null, 0.075); tone(2200, 0.02, 'square', 0.04, 1500, null, 0.075); // second curtain
+  },
+  wind() { for (let i = 0; i < 7; i++) nz(0.014, 'bandpass', 2400 + (i % 2) * 500, 6, 0.22, null, 0.16 + i * 0.045); nz(0.3, 'bandpass', 900, 2, 0.05, null, 0.16); },
+  develop() {
+    // the motor pushing the print out, then the paper sliding free
+    tone(115, 0.85, 'sawtooth', 0.035, 128, null, 0.45); tone(230, 0.85, 'square', 0.012, 250, null, 0.45);
+    nz(0.85, 'bandpass', 700, 1.5, 0.08, null, 0.45);
+    nz(0.22, 'highpass', 2200, 0.7, 0.12, null, 1.28); nz(0.05, 'bandpass', 1200, 2, 0.12, null, 1.48);
+  },
   flash() { tone(1800, 0.3, 'sine', 0.06, 5200); nz(0.12, 'highpass', 5000, 1, 0.12); },
   charged() { tone(1400, 0.08, 'sine', 0.03); },
   heart(v) { tone(55, 0.14, 'sine', 0.55 * v); tone(48, 0.14, 'sine', 0.4 * v, null, null, 0.18); },
@@ -1938,7 +1954,7 @@ function takePhoto() {
   if (!G || G.mode !== 'play' || !G.camUp || G.manualOpen || G.shotCool > 0) return;
   G.shotCool = 0.6;
   if (G.film <= 0) { toast('Out of film.', 1.5); SFX.deny(); return; }
-  G.film--; SFX.shutter(); if (R) R.filmUsed++; seeKey('F');
+  G.film--; SFX.shutter(); SFX.wind(); SFX.develop(); G.shutT = 0.22; if (R) R.filmUsed++; seeKey('F');
   // auto-flash: it only fires when something close enough in the frame would come out too dark
   const willFlash = G.ch > 0 && G.mons.some(m => !m.gone && !m.hidden && m.proj && m.proj.on && m.proj.tY < 7 && !litFor(m, m.proj));
   const acts = new Map(); for (const m of G.mons) acts.set(m, actionOf(m, willFlash));
@@ -2308,12 +2324,16 @@ function startForest(opts) {
   for (const t of present) {
     spawnAt[t] = [];
     if (t === 'hanged') {
-      for (let k = 0; k < 5; k++) {
+      // each one hangs from the branch of a dead tree beside a path: no tree, no Hanged
+      for (let k = 0, tries = 0; k < 5 && tries < 60; tries++) {
         const p = pathPoint(22); if (!p) continue;
         const side = rnd() < 0.5 ? 1 : -1, tx = p[0] + p[2] * side * 1.6, ty = p[1] + p[3] * side * 1.6;
-        if (free(tx, ty)) { grid[Math.floor(ty) * FW + Math.floor(tx)] = 2; G.trees.push({ kind: 'tree', x: Math.floor(tx) + 0.5, y: Math.floor(ty) + 0.5, spr: SP.dead[k & 1], hgt: 3.2, z0: groundAt(tx, ty) - 0.1, dead: true }); }
-        const m = addMon('hanged', p[0] + p[2] * side * 0.5, p[1] + p[3] * side * 0.5);
-        m.hz = 1.55; m.swing = rnd() * 6; spawnAt[t].push([m.x, m.y]);
+        if (!free(tx, ty)) continue;
+        grid[Math.floor(ty) * FW + Math.floor(tx)] = 2;
+        const tree = { kind: 'tree', x: Math.floor(tx) + 0.5, y: Math.floor(ty) + 0.5, spr: SP.dead[k & 1], hgt: 3.2, z0: groundAt(tx, ty) - 0.1, dead: true }; G.trees.push(tree);
+        const dx = p[0] - tree.x, dy = p[1] - tree.y, dl = Math.hypot(dx, dy) || 1;
+        const m = addMon('hanged', tree.x + dx / dl * 0.32, tree.y + dy / dl * 0.32);
+        m.hx = m.x; m.hy = m.y; m.hz = 1.55; m.swing = rnd() * 6; spawnAt[t].push([m.x, m.y]); k++;
       }
     } else if (t === 'pathkeeper') {
       // root-men beside the paths, and the roots that come up under your feet
@@ -2579,8 +2599,10 @@ function hangedAct(m, d, p, dt, lidClosed, reading) {
       if (m.t <= 0) { if (d < 2.2) { die('hanged'); return 1; } m.state = 'climb'; }
       return 1;
     case 'climb':
-      m.pose = 'turn'; m.hz += dt * 1.3;
-      if (m.hz >= 1.55) { m.hz = 1.55; m.state = 'hang'; m.cool = 10; }
+      // back up the rope, and back under its branch
+      m.pose = 'turn'; m.hz = Math.min(1.55, m.hz + dt * 1.3);
+      if (m.hx != null) fmove(m, m.hx, m.hy, 2.2 * dt);
+      if (m.hz >= 1.55 && (m.hx == null || Math.hypot(m.x - m.hx, m.y - m.hy) < 0.05)) { m.state = 'hang'; m.cool = 10; }
       return 0.3;
   }
   return 0;
@@ -3311,6 +3333,28 @@ function faceVisible(m, act) {
   if (['lensman', 'tide', 'child', 'guest', 'magpie', 'listener', 'pathkeeper'].includes(m.type)) return true;
   return (act === 'sig' || act === 'attack' || act === 'close') ? true : null; // veiled: neutral
 }
+// the print slides out and develops: white and washed out first, then the picture comes through
+let printTimer = 0;
+// the shutter: six blades close to a point and open again, in under a quarter of a second
+function drawShutter(dt) {
+  if (!(G.shutT > 0)) return;
+  G.shutT = Math.max(0, G.shutT - dt);
+  const k = Math.sin(Math.PI * (1 - G.shutT / 0.22)), R0 = Math.hypot(W, H) / 2 / 0.866 + 4;
+  const r = R0 * (1 - k), cx = W / 2, cy = H / 2, rot = k * 0.9;
+  ctx.fillStyle = '#060606'; ctx.beginPath(); ctx.rect(0, 0, W, H);
+  for (let i = 0; i < 6; i++) { const a = rot + i * Math.PI / 3, x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r; if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); }
+  ctx.closePath(); ctx.fill('evenodd');
+  ctx.strokeStyle = 'rgba(70,70,70,0.8)'; ctx.lineWidth = 1; ctx.beginPath();
+  for (let i = 0; i < 6; i++) { const a = rot + i * Math.PI / 3; ctx.moveTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); ctx.lineTo(cx + Math.cos(a + 1.2) * (r + R0), cy + Math.sin(a + 1.2) * (r + R0)); }
+  ctx.stroke();
+}
+function showPrint(url) {
+  const el = $('print'); if (!el) return;
+  el.classList.remove('on', 'dev'); void el.offsetWidth;
+  el.querySelector('img').src = url; el.classList.add('on');
+  setTimeout(() => el.classList.add('dev'), 450);
+  clearTimeout(printTimer); printTimer = setTimeout(() => el.classList.remove('on', 'dev'), 4200);
+}
 function capture(shot) {
   const pc = document.createElement('canvas'); pc.width = W; pc.height = H;
   const g = pc.getContext('2d'); g.drawImage(cv, 0, 0);
@@ -3339,13 +3383,14 @@ function capture(shot) {
   if (best) for (const t of types) { const id = t + '_photo'; if (!S.clues.includes(id)) { S.clues.push(id); save(); setTimeout(() => G && G.mode === 'play' && toast('Your photo was added to the manual as a clue.', 3), 2200); } }
   const photo = { url: pc.toDataURL('image/jpeg', 0.75), rank: best ? best.rank : 0, good: !!(best && best.good), type: best ? best.type : null, title: best ? best.title : 'Nothing in frame' };
   G.photos.push(photo);
-  toast(photo.title, 2.5);
+  showPrint(photo.url);
+  setTimeout(() => G && G.mode === 'play' && toast(photo.title, 2.5), 1100);
   if (logged.length) {
     setTimeout(() => { if (G && G.mode === 'play') { toast(`<img src="${RUNE_IMG[R.rune[logged[0]]]}" style="height:2.2em;vertical-align:middle"> Rune revealed: ${logged.map(t => MON[t].name).join(', ')}`, 4.5, true); SFX.sealed();
-      tipOnce('rune', `You need the runes of the 3 that came through. ${R.decoys.length > 1 ? R.decoys.length + ' of the creatures here tonight were' : 'One creature here tonight was'} always here. The cabin notes tell you which.`, 6); } }, 1500);
+      tipOnce('rune', `You need the runes of the 3 that came through. ${R.decoys.length > 1 ? R.decoys.length + ' of the creatures here tonight were' : 'One creature here tonight was'} always here. The cabin notes tell you which.`, 6); } }, 2100);
   } else if (poor.length) {
     const why = [...new Set(poor)].join(', ');
-    setTimeout(() => { if (G && G.mode === 'play') toast(`The print is too poor to show a rune (${why}).`, 3.5); }, 1600);
+    setTimeout(() => { if (G && G.mode === 'play') toast(`The print is too poor to show a rune (${why}).`, 3.5); }, 2200);
   }
 }
 // a photo either shows the mark or it doesn't: it must be lit, sharp, in frame and close enough
@@ -3663,7 +3708,7 @@ $('manual').addEventListener('click', e => {
 /* ---------- panels ---------- */
 function panel(html, view) {
   const p = $('panel'); p.innerHTML = '<div class="spacer"></div>' + html + '<div class="spacer"></div>'; p.style.display = 'flex'; p.scrollTop = 0; p.dataset.view = view || '';
-  $('hud').style.display = 'none'; $('manual').style.display = 'none'; unlock();
+  $('hud').style.display = 'none'; $('manual').style.display = 'none'; $('print').classList.remove('on', 'dev'); unlock();
 }
 // arrow keys move between a menu's buttons, like a game menu (Tab still works too)
 $('panel').addEventListener('keydown', e => {
@@ -3958,7 +4003,7 @@ function loop(now) {
     if (G.mode !== 'play') return;
     renderWorld(); post(); ctx.putImageData(img, 0, 0); drawBurrowView();
     if (G.pendingShot) { capture(G.pendingShot); G.pendingShot = null; }
-    overlay(); updateHUD();
+    drawShutter(dt); overlay(); updateHUD();
   } else if (G.mode === 'jump') renderJump(dt);
 }
 function fitFont() { const st = $('stage'); st.style.fontSize = Math.max(10, st.clientWidth / 62) + 'px'; }
