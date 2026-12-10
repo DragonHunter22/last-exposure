@@ -23,6 +23,14 @@ kbd{display:inline-block;min-width:1.4em;padding:.1em .4em;border:1px solid rgba
 #prompt kbd{margin-right:.3em}
 #goals{position:absolute;top:7.5%;left:2.5%;font-size:.68em;line-height:1.55;opacity:.85}
 #goals .done{color:#9fd08a;opacity:.7}
+#tut{position:absolute;top:9%;left:50%;transform:translateX(-50%);width:48%;background:rgba(14,11,8,.9);border:1px solid #c9a46a;border-radius:3px;padding:.65em 1.1em .75em;text-align:left;font-size:.76em;line-height:1.55;color:#e8dcc0;box-shadow:0 0 16px rgba(0,0,0,.6);display:none;transition:opacity .2s,border-color .2s}
+#tut small{display:block;color:#c9a46a;letter-spacing:.18em;font-size:.72em;margin-bottom:.15em}
+#tut b{display:block;font-size:1.18em;margin-bottom:.3em;color:#f3e6c8}
+#tut.ok{border-color:#9fd08a}
+#tut.ok b{color:#9fd08a}
+#tut.dim{opacity:.4}
+.steps ul{margin:.3em 0 .2em;padding-left:1.2em}
+.steps li{margin:.25em 0}
 #caps{position:absolute;bottom:23%;left:0;right:0;text-align:center;font-size:.72em;font-style:italic;color:#e8dcc0;line-height:1.5}
 #caps div{transition:opacity .4s}
 #clickLook{position:absolute;top:40%;left:0;right:0;text-align:center;display:none}
@@ -230,6 +238,7 @@ button.link{background:none;border:none;padding:0 .2em;margin:0;color:#c9a46a;te
    </div>
    <div id="prompt"><span><kbd>E</kbd><b id="promptTxt"></b></span></div>
    <div id="goals"></div>
+   <div id="tut" role="status" aria-live="polite"></div>
    <div id="mapLabels"></div>
    <div id="caps"></div>
    <div id="clickLook"><span>Click the game to look around with the mouse</span></div>
@@ -911,7 +920,7 @@ const CLUES = {
 const SAVE_KEY = 'lastExposure.v1';
 // shot: creatures photographed (kept even where the photo itself is on another device). ach: achievements earned.
 function defSave() {
-  return { v: 1, clues: [], links: {}, best: {}, shot: [], ach: {}, notes: [], coll: { ritual: [], blood: [], draw: [] }, beaten: [], keys: {}, forest: { runs: 0, wins: 0, best: 0 },
+  return { v: 1, clues: [], links: {}, best: {}, shot: [], ach: {}, notes: [], coll: { ritual: [], blood: [], draw: [] }, beaten: [], keys: {}, forest: { runs: 0, wins: 0, best: 0 }, tutDone: false,
     set: { sens: 1, invert: false, vol: 0.8, bright: 1, captions: true, keysOff: false } };
 }
 let S = defSave();
@@ -1221,6 +1230,7 @@ const SFX = {
     nz(0.22, 'highpass', 2200, 0.7, 0.12, null, 1.28); nz(0.05, 'bandpass', 1200, 2, 0.12, null, 1.48);
   },
   flash() { tone(1800, 0.3, 'sine', 0.06, 5200); nz(0.12, 'highpass', 5000, 1, 0.12); },
+  tutStep() { tone(660, 0.18, 'triangle', 0.06); tone(990, 0.3, 'triangle', 0.05, null, 0, 0.12); },
   charged() { tone(1400, 0.08, 'sine', 0.03); },
   heart(v) { tone(55, 0.14, 'sine', 0.55 * v); tone(48, 0.14, 'sine', 0.4 * v, null, null, 0.18); },
   growl(pan, v) { tone(72, 0.9, 'sawtooth', 0.2 * v, 50, pan); nz(0.9, 'bandpass', 220, 3, 0.35 * v, pan); },
@@ -1550,7 +1560,7 @@ window.addEventListener('keydown', e => {
       case 'KeyH': S.set.keysOff = !S.set.keysOff; applySettings(); save(); break;
       case 'KeyF': if (!G.manualOpen) fireFlash(true); break;
       case 'KeyT': if (G.burrow) toast('Not in here: the light would show through the cracks in the hatch.', 2.5); else { G.lightOn = !G.lightOn; SFX.click(); } break;
-      case 'KeyN': if (R) { if (!R.hasMap) toast('You have no map. Someone mentioned leaving one in the first cabin.', 2.5); else { G.mapOpen = !G.mapOpen; SFX.page(); } } break;
+      case 'KeyN': if (R && R.tut) toast('In the woods, the map you find opens with N.', 2.5); else if (R) { if (!R.hasMap) toast('You have no map. Someone mentioned leaving one in the first cabin.', 2.5); else { G.mapOpen = !G.mapOpen; SFX.page(); } } break;
       case 'Escape': if (G.manualOpen) toggleManual(); else pause(); break;
     }
   } else if (G.mode === 'paused' && e.code === 'Escape') resume();
@@ -1678,6 +1688,7 @@ function update(dt) {
     const rd = dist(m), p = m.proj;
     m.soundT -= dt;
     if (G.forest && rd > 30 && !NO_SLEEP.has(m.type)) continue; // far away: asleep
+    if (m.tut) { m.pose = 'idle'; continue; } // the tutorial creature holds still for its picture
     const d = shut && m.type !== 'child' ? 99 : rd; // shut in a burrow: nothing outside knows where you are
     if (m.type === 'hound') danger = Math.max(danger, updHound(m, d, p, mdt));
     else if (m.type === 'stillman') danger = Math.max(danger, updStill(m, d, p, mdt, lidClosed, reading));
@@ -1688,7 +1699,7 @@ function update(dt) {
     if (G.mode !== 'play') return;
     footstep(m, rd);
   }
-  if (R) {
+  if (R && !R.tut) {
     updRitual(dt); if (G.mode !== 'play') return;
     danger = Math.max(danger, updArrivals(dt)); if (G.mode !== 'play') return;
   }
@@ -1730,10 +1741,12 @@ function update(dt) {
       toast(`<span class="red">Blood statue taken.</span> It is warm. (${S.coll.blood.length} of ${BLOOD_N}) Now shut the gate.`, 4, true); collected();
     }
     else { G.film += 3; toast('Picked up a roll of film (+3).', 2); }
+    if (G.tut) G.tut.got[e.item] = 1;
     if (R && e.key) R.taken[e.key] = 1;
     SFX.pick(); G.ents.splice(i, 1);
   }
   if (G.reading && G.readAt && Math.hypot(G.px - G.readAt[0], G.py - G.readAt[1]) > 1.8) hideReading();
+  if (G.tut) tutUpdate(dt);
   // tips, shown when they become useful rather than on a timer
   if (R && G.forest) {
     if (G.mons.some(m => !m.hidden && !m.gone && m.proj && m.proj.on && dist(m) < 22)) {
@@ -2015,6 +2028,7 @@ function useHint() {
     if (Math.hypot(G.px - PORTAL.x, G.py - PORTAL.y) < 4.8) return 'Carve the stones';
     for (const c of CABINS) if (Math.hypot(G.px - c.x, G.py - c.y) < 3.4) return 'Enter ' + c.name;
   }
+  if (nearTutStones()) return 'Carve the rune';
   for (const dd of [0.6, 1.0]) if (tileAt(G.px + Math.cos(G.ang) * dd, G.py + Math.sin(G.ang) * dd) === 3) return 'Leave the cabin';
   const cam = getCam();
   for (const e of G.ents) {
@@ -2040,6 +2054,7 @@ function interact() {
     if (Math.hypot(G.px - PORTAL.x, G.py - PORTAL.y) < 4.8) { hideReading(); showRitual(); return; }
     for (let i = 0; i < CABINS.length; i++) if (Math.hypot(G.px - CABINS[i].x, G.py - CABINS[i].y) < 3.4) { hideReading(); enterCabin(i); return; }
   }
+  if (nearTutStones()) { hideReading(); showTutRitual(); return; }
   // cabin door back out into the woods?
   for (const dd of [0.6, 1.0]) {
     if (tileAt(G.px + Math.cos(G.ang) * dd, G.py + Math.sin(G.ang) * dd) === 3) { exitCabin(); return; }
@@ -2063,10 +2078,12 @@ function interact() {
   if (best.kind === 'note') {
     if (R && G.cabin != null) R.read[G.cabin] = true;
     const isNew = best.noteId && !S.notes.includes(best.noteId); readNote(best.noteId);
-    showReading(best.noteId ? noteTitle(best.noteId) : 'A note', best.text, best.noteId ? (isNew ? 'Saved to the Notes page of your manual (TAB).' : 'Already in the Notes page of your manual.') : '');
+    if (G.tut) G.tut.note = true;
+    showReading(best.title || (best.noteId ? noteTitle(best.noteId) : 'A note'), best.text, best.noteId ? (isNew ? 'Saved to the Notes page of your manual (TAB).' : 'Already in the Notes page of your manual.') : '');
     best.glow = 0; return;
   }
   const c = CLUES[best.id];
+  if (G.tut) G.tut.clue = true;
   if (!S.clues.includes(best.id)) { S.clues.push(best.id); save(); showReading('Clue: ' + c.name, c.text, 'Saved to your manual. Press TAB and match it to the creature it sounds like.'); }
   else showReading(c.name, c.text, 'You already have this in your manual. You never need to find it again.');
   best.glow = 0;
@@ -2504,6 +2521,113 @@ function updRitual(dt) {
   const fg = F ? F.G : G;
   fg.agg = 1 + R.phase * 0.12 + R.surges * 0.1;
   if (R.time >= GATE_OPEN && G.mode === 'play') die('gate');
+}
+/* ---------- the tutorial: a long cabin, one creature that holds still, one rune to carve ---------- */
+const TUT_NOTE = 'If you found this, you came looking for us. Someone lit the stone circle on the hill, and <b>things came through the gate</b>.<br><br>Photograph each creature and its <b>rune</b> shows up in the print. Carve the runes of the ones that came through into the stones, and the gate shuts.<br><br>But not everything out there came through. The notes we left in the cabins say which ones were <b>always here</b>.';
+// each step: a short title, what to do, and when it counts as done
+const TUT = [
+  { t: 'Look around', d: () => 'Move the mouse to look around. If the view doesn\'t move, click the game once.', done: T => T.turned > 2.5 },
+  { t: 'Walk', d: () => 'Walk with <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd>. Hold <kbd>Shift</kbd> to run. Go through the doorway ahead.', done: () => G.px > 11 },
+  { t: 'Read the note', d: () => 'There\'s a note on the floor in this room. Walk up to it, look at it and press <kbd>E</kbd>.', done: T => T.note },
+  { t: 'Examine a clue', d: () => 'Clues are odd things lying around that hint at a creature. Find the ' + CLUES[G.tut.clueId].name.toLowerCase() + ' in this room and press <kbd>E</kbd>.', done: T => T.clue },
+  { t: 'Match the clue in your manual', d: T => S.links[T.clueId] && T.fresh ? 'That\'s a match. Press <kbd>Tab</kbd> to close the manual.'
+      : T.fresh ? 'Press <kbd>Tab</kbd> to open your manual. Click the clue on the left, then click the creature page it sounds like. Each match uncovers a line on how to survive that creature.'
+      : 'You matched this clue on an earlier night. Press <kbd>Tab</kbd> to open your manual and have a look, then <kbd>Tab</kbd> again to close it.',
+    done: T => !G.manualOpen && (T.fresh ? S.links[T.clueId] : T.manualSeen) },
+  { t: 'Pick up supplies', d: () => 'Walk over the roll of film and the battery in the next room. Your film and light are counted at the bottom of the screen.', done: T => T.got.film && T.got.battery },
+  { t: 'Your flashlight', d: () => 'Press <kbd>T</kbd> to turn your flashlight off, then on again. It runs down, and some creatures follow light, so switch it off when you can.', done: T => T.lightOn },
+  { t: 'Raise the camera', d: () => 'Something is waiting in the dark room ahead. It won\'t move. Walk in and hold <kbd>right-click</kbd> or <kbd>Space</kbd> to raise the camera.', done: T => G.camUp && dist(T.mon) < 9 },
+  { t: 'Take its picture', d: () => 'Get within a few steps, keep it in the middle of the frame, stand still and <kbd>left-click</kbd>. The flash fires on its own when it\'s too dark. A good photo shows the creature\'s rune.', done: () => R.logged.hound },
+  { t: 'Carve the rune', d: () => 'Go through the last doorway to the stones and press <kbd>E</kbd> to carve the rune.', done: T => T.carved }
+];
+function tutMap() {
+  const w = 46, h = 7, rows = [];
+  for (let y = 0; y < h; y++) {
+    let r = '';
+    for (let x = 0; x < w; x++) r += y === 0 || y === h - 1 || x === 0 || x === w - 1 || ([10, 20, 30, 38].includes(x) && y !== 3) ? '#' : '.';
+    rows.push(r);
+  }
+  const put = (x, y, ch) => { rows[y] = rows[y].slice(0, x) + ch + rows[y].slice(x + 1); };
+  put(2, 3, 'P'); put(5, 1, 'L'); put(7, 5, 'L'); put(15, 5, 'L'); put(13, 1, 'L'); put(25, 1, 'L'); put(23, 5, 'L'); put(41, 5, 'L'); put(41, 1, 'L');
+  put(1, 1, 'o'); put(1, 5, 'o'); put(12, 1, 'o'); put(28, 5, 'o');
+  put(23, 4, 'f'); put(27, 2, 'b');
+  return rows;
+}
+function startTutorial() {
+  F = null;
+  R = { tut: true, seed: 0, code: '', daily: false, combo: ['hound'], decoy: null, decoys: [], present: ['hound'], rune: {}, logged: {}, tries: 2, surges: 0, time: 0, phase: 0, tip: 0,
+    hasMap: false, taken: {}, cabinData: [], wrong: 0, read: {}, notesRead: [], visited: {}, gotMap: false, manualUsed: false, filmUsed: 0, closest: 99, earned: [],
+    tips: { rune: 1, camera: 1, battery: 1, stones: 1 }, bloodTaken: false, blood: null };
+  POOL.forEach((t, i) => R.rune[t] = i);
+  startMap({ name: 'The Long Cabin', map: tutMap(), clues: [], notes: [], decor: ['chair', 'bed'], wall: 'wood', wall2: 'wood', floor: 'floorWood', ceil: 'ceil', amb: 0.15, flicker: 0.03, quota: 0, tip: '' }, 99);
+  G.film = 6; G.battery = 0.55;
+  // a hound clue you haven't matched yet, so the matching lesson is a real one
+  const clueId = ['bones', 'claws'].find(c => !S.links[c]) || 'bones';
+  G.tut = { step: 0, okT: 0, turned: 0, la: G.ang, got: {}, clueId, fresh: !S.links[clueId], mon: null, stones: [] };
+  addStatic('note', 'note', 13.5, 4.5, { noteId: null, title: 'A note on the floor', text: TUT_NOTE });
+  addStatic('clue', CLUES[clueId].spr, 18.5, 1.6, { id: clueId, glow: 0.22 });
+  // the creature: it holds still in the dark room, facing the doorway
+  const m = addMon('hound', 35.5, 2.2); m.tut = true; m.face = Math.PI; G.tut.mon = m;
+  // the stones, around a violet light
+  G.tut.portal = addStatic('decor', 'portal', 43.6, 3.5, { emit: true, hgt: 0.95, z0: 0.02 });
+  for (const [x, y] of [[42.2, 1.8], [42.2, 5.2], [44.4, 1.6]]) G.tut.stones.push(addStatic('decor', 'stone', x, y, { hgt: 0.72, z0: 0 }));
+  toast('Welcome. This short walk shows you everything you do on a night in the woods. Nothing here can hurt you.', 5, true);
+}
+function tutUpdate(dt) {
+  const T = G.tut;
+  T.turned += Math.abs(G.ang - T.la); T.la = G.ang;
+  if (!G.lightOn) T.lightOff = true; else if (T.lightOff && T.step >= 5) T.lightOn = true;
+  if (G.manualOpen) T.manualSeen = true;
+  if (G.film < 1) { G.film = 3; toast('You found a spare roll of film in your pocket (+3).', 3); }
+  if (T.okT > 0) { T.okT -= dt; if (T.okT <= 0) T.step++; return; }
+  if (T.step < TUT.length && TUT[T.step].done(T)) { T.okT = T.step === TUT.length - 1 ? 0.01 : 1.4; SFX.tutStep(); }
+}
+function tutCard() {
+  const T = G.tut, el = $('tut'), s = TUT[Math.min(T.step, TUT.length - 1)];
+  const hide = G.reading || G.manualOpen || G.mode !== 'play';
+  el.style.display = hide ? 'none' : 'block';
+  el.className = (T.okT > 0 ? 'ok' : '') + (G.camUp ? ' dim' : '');
+  setT('tut', `<small>STEP ${Math.min(T.step + 1, TUT.length)} OF ${TUT.length}</small><b>${T.okT > 0 ? '✓ ' + s.t : s.t}</b>${T.okT > 0 ? 'Nicely done.' : s.d(T)}`);
+}
+function nearTutStones() { return G.tut && Math.hypot(G.px - G.tut.portal.x, G.py - G.tut.portal.y) < 2.6; }
+function showTutRitual() {
+  if (!R.logged.hound) { toast('You need the creature\'s rune first. Photograph it in the dark room.', 3); SFX.deny(); return; }
+  G.mode = 'menu'; G.camUp = false; ritSel = []; SFX.sting(); renderTutRitual();
+}
+function renderTutRitual() {
+  const sel = ritSel.includes('hound');
+  let h = `<h2>THE STONE CIRCLE</h2><div class="letter">In the woods, the stones stand on the hill around a violet light. Carve the runes of the creatures that came through, and the gate shuts.</div>
+  <div class="steps"><b>How a real night works</b><ul>
+   <li>4 or 5 creatures roam the woods, but only <b>3</b> came through the gate.</li>
+   <li>Notes in the cabins tell you which ones were <b>always here</b>. Leave their runes out.</li>
+   <li>Photograph creatures to reveal their runes, then choose the 3 that came through and carve them here.</li>
+   <li>You can survive one wrong carving, but it brings the blood moon closer. A second one opens the gate.</li>
+   <li>If you take too long, the gate opens on its own at the blood moon, after 15 minutes.</li>
+  </ul></div>
+  <p>Here, only one creature came through. Choose its rune, then carve it.</p><div class="runes">
+   <button class="rune ${sel ? 'sel' : ''}" data-act="tutRune"><img src="${RUNE_IMG[R.rune.hound]}"><small>${MON.hound.name}</small></button>
+   <button class="rune" disabled><span class="unk">?</span><small>Not photographed</small></button>
+   <button class="rune" disabled><span class="unk">?</span><small>Not photographed</small></button>
+  </div>
+  <button data-act="tutCarve" class="primary" ${sel ? '' : 'disabled'}>Carve the rune</button><button data-act="stones">Step away</button>`;
+  panel(h);
+}
+function tutCarve() {
+  SFX.carve(); SFX.sealed();
+  for (const s of G.tut.stones) s.spr = SP.stoneLit;
+  G.tut.carved = true; S.tutDone = true; save(); keepBest();
+  G.mode = 'menu';
+  panel(`<p class="sub">TUTORIAL</p><h1 style="font-size:2em">THE GATE IS SHUT</h1>
+  <div class="letter">That's a whole night, in small: read the notes, match the clues, photograph the creatures, then carve the right runes before the blood moon.</div>
+  <div class="steps"><b>A few more things to know</b><ul>
+   <li>Every creature has its own rule for staying alive. Match clues to its manual page to learn it.</li>
+   <li>Listen. Each creature has its own sounds and footsteps, and they get louder as it comes closer.</li>
+   <li>The first cabin has a map of the woods. Pick it up and press <kbd>N</kbd> to read it.</li>
+   <li>Hunter's burrows, wooden hatches in the ground, hide you from everything. Hold <kbd>W</kbd> inside to peek out.</li>
+   <li><kbd>F</kbd> fires your flash by hand to blind what's in front of you. It needs a few seconds to charge again.</li>
+   <li><kbd>Esc</kbd> pauses. <kbd>H</kbd> hides the list of keys on the sides of the screen.</li>
+  </ul></div>
+  <button data-act="forest" class="primary">Enter the woods</button><button data-act="title">Back to title</button>`);
 }
 let ritSel = [];
 function showRitual() {
@@ -3618,7 +3742,7 @@ function drawingImg(i) {
 function collCount() { return S.coll.ritual.length + S.coll.blood.length + S.coll.draw.length; }
 const COLL_MAX = 14 + BLOOD_N + 10;
 function decoyText() { const n = R.decoys.map(t => MON[t].name); return n.length > 1 ? n.join(' and ') + ' were' : n[0] + ' was'; }
-function codeLine() { return R ? `${R.daily ? "Today's night · " : ''}Night code <b class="code">${R.code}</b>` : ''; }
+function codeLine() { return R && !R.tut ? `${R.daily ? "Today's night · " : ''}Night code <b class="code">${R.code}</b>` : ''; }
 function collected() {
   if (R) R.collNight = (R.collNight || 0) + 1;
   SFX.sealed(); save(); award('keepsake');
@@ -3700,6 +3824,9 @@ function hideReading() { $('reading').style.display = 'none'; if (G) { G.reading
 const lastHud = {};
 function setT(id, s) { if (lastHud[id] !== s) { lastHud[id] = s; $(id).innerHTML = s; } }
 function updateHUD() {
+  if (R.tut) { setT('hLevel', 'TUTORIAL · THE LONG CABIN'); setT('hScore', 'Esc, then Quit, to leave'); $('hScore').className = ''; setT('goals', ''); tutCard(); }
+  else {
+  $('tut').style.display = 'none';
   const left = GATE_OPEN - R.time;
   // the clock is always there: the gate opens when it reaches zero
   setT('hLevel', `${MOONS[R.phase]} · <span class="${R.phase >= 4 ? 'red' : ''}">GATE OPENS IN ${fmtT(Math.max(0, left))}</span>`);
@@ -3709,6 +3836,7 @@ function updateHUD() {
   // what to do next
   const nr = Object.keys(R.read).length, done = (ok, t) => `<div class="${ok ? 'done' : ''}">${ok ? '✓' : '•'} ${t}</div>`;
   setT('goals', done(nr >= 4, `Read the notes in the cabins (${nr}/4)`) + done(n >= 3, `Photograph the creatures to reveal runes (${n}/${np})`) + done(false, 'Carve 3 runes at the stones on the hill'));
+  }
   $('clickLook').style.display = !locked && !lockFailed && !G.manualOpen && !G.mapOpen && G.time > 1 ? 'block' : 'none';
   const mapOn = !!(G.mapOpen && R.hasMap);
   $('mapLabels').style.display = mapOn ? 'block' : 'none'; $('goals').style.display = mapOn ? 'none' : 'block';
@@ -3853,6 +3981,9 @@ function act(a, arg) {
     case 'back': if (G && G.mode === 'paused') pauseMenu(); else showTitle(); break;
     case 'title': if (G && G.mode === 'paused') { keepBest(); save(); } G = null; R = null; F = null; if (AU.wind) AU.wind.gain.setTargetAtTime(0, AU.ctx.currentTime, 0.5); showTitle(); break;
     case 'forest': hidePanel(); startForest(); lock(true); break;
+    case 'tutorial': hidePanel(); startTutorial(); lock(true); break;
+    case 'tutRune': { const i = ritSel.indexOf('hound'); if (i >= 0) ritSel.splice(i, 1); else ritSel.push('hound'); renderTutRitual(); break; }
+    case 'tutCarve': tutCarve(); break;
     case 'rune': { const i = ritSel.indexOf(arg); if (i >= 0) ritSel.splice(i, 1); else if (ritSel.length < 3) ritSel.push(arg); renderRitual(''); break; }
     case 'carve': carve(); break;
     case 'stones': hidePanel(); $('hud').style.display = 'block'; G.mode = 'play'; lock(true); break;
@@ -3867,7 +3998,8 @@ function showTitle() {
   <div class="letter">Someone lit the old stone circle on the hill. Three things came through the gate. Photograph each creature to reveal its rune, work out which three came through, and carve their runes at the stones before the blood moon.</div>
   ${touchOnly() ? '<p class="red">This game needs a keyboard and mouse. It can\'t be played on a phone or tablet.</p>' : ''}
   <button data-act="forest" class="primary">Enter the woods</button>
-  <div class="tmenu"><button data-act="shared">Today's night</button><button data-act="help">How to play</button><button data-act="best">Bestiary ${cnt(S.shot.length, POOL.length)}</button><button data-act="coll">Collection ${cnt(collCount(), COLL_MAX)}</button><button data-act="ach">Achievements ${cnt(achCount(), ACH.length)}</button><button data-act="settings">Settings</button></div>
+  ${!S.tutDone && !st.wins ? '<p class="sub" style="margin:.2em 0 .4em">New here? Play the <b>Tutorial</b> first. It takes about 3 minutes.</p>' : ''}
+  <div class="tmenu"><button data-act="tutorial">Tutorial</button><button data-act="shared">Today's night</button><button data-act="help">How to play</button><button data-act="best">Bestiary ${cnt(S.shot.length, POOL.length)}</button><button data-act="coll">Collection ${cnt(collCount(), COLL_MAX)}</button><button data-act="ach">Achievements ${cnt(achCount(), ACH.length)}</button><button data-act="settings">Settings</button></div>
   <p class="sub" style="margin-top:.8em">${st.runs ? `Nights survived: ${st.wins} of ${st.runs}${st.best ? ' · Best time ' + fmtT(st.best) : ''} · ` : ''}Best played with headphones, in the dark.</p>
   <p class="save">${saveStatus()}</p><div id="gsiBtn"></div>`, 'title');
   renderGsi();
@@ -3875,7 +4007,7 @@ function showTitle() {
 function touchOnly() { try { return matchMedia('(hover: none) and (pointer: coarse)').matches; } catch (e) { return false; } }
 function pauseMenu() {
   const left = R ? GATE_OPEN - R.time : 0;
-  panel(`<h2>PAUSED</h2>${R ? `<p class="sub">${MOONS[R.phase]} · the gate opens in ${fmtT(Math.max(0, left))}</p>` : ''}
+  panel(`<h2>PAUSED</h2>${R && R.tut ? '<p class="sub">TUTORIAL</p>' : R ? `<p class="sub">${MOONS[R.phase]} · the gate opens in ${fmtT(Math.max(0, left))}</p>` : ''}
   <button data-act="resume" class="primary">Resume</button><br><button data-act="help">How to play</button><button data-act="settings">Settings</button><button data-act="coll">Collection (${collCount()}/${COLL_MAX})</button><button data-act="ach">Achievements (${achCount()}/${ACH.length})</button><br><button data-act="title">Quit to title</button>
   <p class="sub">Quitting ends this night. Your manual, bestiary, collection and achievements are kept.${R ? ' · ' + codeLine() : ''}</p><p class="save">${saveStatus()}</p>`, 'pause');
 }
