@@ -1080,7 +1080,7 @@ function refreshMenu() { if ($('panel').style.display !== 'none' && $('panel').d
    AUDIO (all synthesized)
    ===================================================================== */
 const AU = { ctx: null };
-function muffle(on) { if (AU.muf) AU.muf.frequency.setTargetAtTime(on ? 900 : 20000, AU.ctx.currentTime, 0.12); }
+function muffle(on) { if (!AU.muf) return; AU.muf.frequency.setTargetAtTime(on ? 500 : 20000, AU.ctx.currentTime, 0.12); AU.master.gain.setTargetAtTime(S.set.vol * (on ? 0.35 : 1), AU.ctx.currentTime, 0.12); }
 function audioInit() {
   if (AU.ctx) { if (AU.ctx.state === 'suspended') AU.ctx.resume(); return; }
   try {
@@ -1746,7 +1746,6 @@ function update(dt) {
   // fear: how close the nearest monster is, or how much danger you are in, whichever is worse
   let near = 1e9;
   for (const m of G.mons) if (fearsome(m)) near = Math.min(near, dist(m));
-  if (G.manualOpen) manualDanger(false);
   if (R && G.forest && near < R.closest) R.closest = near; // the closest call, for the end-of-night stats
   const prox = clamp(1 - (near - 1.5) / 11, 0, 1);
   const want = clamp(Math.max(danger, prox * 0.85), 0, 1);
@@ -3896,6 +3895,7 @@ function entryProgress(id) { let n = 0; for (const c in S.links) if (S.links[c] 
 function toggleManual() {
   if (!G || G.mode !== 'play') return;
   G.manualOpen = !G.manualOpen;
+  if (G.tut && G.manualOpen) G.tut.manualSeen = true;
   if (G.manualOpen) { G.camUp = false; selClue = null; manualMsg = ''; if (R) R.manualUsed = true; manualEntry = null; renderManual(); $('manual').style.display = 'flex'; G.suppressPause = true; unlock(); SFX.page(); muffle(true); }
   else { $('manual').style.display = 'none'; lock(); SFX.page(); muffle(false); }
 }
@@ -3913,9 +3913,9 @@ function manualHead() {
   const nt = tonightNotes().length, old = S.notes.filter(id => !tonightNotes().includes(id)).length;
   const tab = (id, label) => `<button data-tab="${id}" class="${manualTab === id ? 'on' : ''}">${label}</button>`;
   return `<div class="mhead"><h2>THE MANUAL</h2><div class="tabs">${tab('tonight', 'Tonight')}${tab('clues', 'Clues and creatures')}${tab('notes', `Notes (${nt})`)}${old ? tab('old', `Old notes (${old})`) : ''}<span class="tclose">TAB or ESC to close</span></div>
-  <p class="live" id="mLive">The woods keep moving while you read, at a third of the speed.</p></div>`;
+  <p class="live" id="mLive">The game is paused while the manual is open.</p></div>`;
 }
-function showManual(body) { $('manual').innerHTML = manualHead() + `<div class="mbody">${body}</div>`; manualDanger(true); }
+function showManual(body) { $('manual').innerHTML = manualHead() + `<div class="mbody">${body}</div>`; }
 // tonight's notes: the ones read tonight, and the journal, which is true every night
 function tonightNotes() {
   const t = R ? R.notesRead.slice() : [];
@@ -4337,7 +4337,7 @@ function loop(now) {
   musicTick(dt, G && G.mode === 'play' ? (G.fear || 0) : 0, !!G && (G.mode === 'play' || G.mode === 'paused'));
   if (!G) { drawTitleScene(now); return; }
   if (G.mode === 'play') {
-    update(G.manualOpen ? dt * 0.3 : dt); // reading slows the world down, but does not stop it
+    if (!G.manualOpen) update(dt); // the woods wait while the manual is open
     if (G.mode !== 'play') return;
     renderWorld(); post(); ctx.putImageData(img, 0, 0); drawBurrowView();
     if (G.pendingShot) { capture(G.pendingShot); G.pendingShot = null; }
