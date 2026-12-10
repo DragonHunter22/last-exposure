@@ -762,7 +762,7 @@ const ENTRIES = [
     detail: 'The cabins keep it out. From the hills you can see the faces swimming in it. That is the shot.',
     extra: 'It always fills the stream first. It never reaches the stone circle.' },
   { id: 'child', num: 'XI', title: 'THE COUNTING CHILD',
-    rule: 'It plays hide and seek. When you hear it counting, <span class="red">HIDE BEFORE IT REACHES TWENTY</span>: inside a cabin, or pressed right up against a tree trunk, facing the bark, with your flashlight OFF.',
+    rule: 'It plays hide and seek. When you hear it counting, <span class="red">HIDE BEFORE IT REACHES TWENTY</span>: inside a cabin, or pressed right up against a tree trunk, facing the bark, with your flashlight OFF. She only looks when she reaches twenty: until then you can move, and use your light.',
     detail: 'If it does not find you, it giggles and peeks out to see where you went. That is the shot.',
     extra: 'If it finds you, run for a cabin: it will not follow you inside, and it gets bored after a while. It counts every couple of minutes. Faster as the moon rises.' },
   { id: 'guest', num: 'XII', title: 'THE GUEST',
@@ -836,7 +836,7 @@ const CLUES = {
 const SAVE_KEY = 'lastExposure.v1';
 // shot: creatures photographed (kept even where the photo itself is on another device). ach: achievements earned.
 function defSave() {
-  return { v: 1, clues: [], links: {}, best: {}, shot: [], ach: {}, notes: [], coll: { ritual: [], blood: [], draw: [] }, keys: {}, forest: { runs: 0, wins: 0, best: 0 },
+  return { v: 1, clues: [], links: {}, best: {}, shot: [], ach: {}, notes: [], coll: { ritual: [], blood: [], draw: [] }, beaten: [], keys: {}, forest: { runs: 0, wins: 0, best: 0 },
     set: { sens: 1, invert: false, vol: 0.8, bright: 1, captions: true, keysOff: false } };
 }
 let S = defSave();
@@ -900,12 +900,13 @@ function renderGsi() {
   try { google.accounts.id.renderButton(el, { theme: 'filled_black', size: 'large', text: 'signin_with', shape: 'rectangular' }); } catch (e) { }
 }
 // the small part of the save that goes to the account (photos stay in this browser: they are too big)
-function cloudPart() { return { clues: S.clues, links: S.links, shot: S.shot, ach: S.ach, notes: S.notes, coll: S.coll, keys: S.keys, forest: S.forest }; }
+function cloudPart() { return { clues: S.clues, links: S.links, shot: S.shot, beaten: S.beaten, ach: S.ach, notes: S.notes, coll: S.coll, keys: S.keys, forest: S.forest }; }
 function mergeSave(a, b) {
   // whatever either copy has learned or earned is kept
   a.clues = [...new Set([...(a.clues || []), ...(b.clues || [])])].filter(id => CLUES[id]);
   for (const k in b.links || {}) if (b.links[k]) a.links[k] = true;
   a.shot = [...new Set([...(a.shot || []), ...(b.shot || [])])];
+  a.beaten = [...new Set([...(a.beaten || []), ...(b.beaten || [])])];
   a.notes = [...new Set([...(a.notes || []), ...(b.notes || [])])].filter(id => noteText(id));
   const bc = b.coll || {};
   for (const k of ['ritual', 'blood', 'draw']) a.coll[k] = [...new Set([...(a.coll[k] || []), ...(bc[k] || [])])];
@@ -1219,6 +1220,8 @@ const SFX = {
   owl(pan) { for (const [d, f] of [[0, 380], [0.35, 360], [0.55, 400]]) tone(f, 0.28, 'sine', 0.05, f * 0.9, pan, d); },
   branch(pan, v) { nz(0.05, 'bandpass', 1600, 3, 0.9 * v, pan); nz(0.08, 'lowpass', 500, 1, 0.5 * v, pan, 0.03); },
   lanternCall(pan, v) { voice({ f0: 330, f1: 392, f2: 330, dur: 2.2, vowel: 'o', vol: 0.06 * v, vibRate: 5, vibDepth: 4, breath: 0.4, pan, wet: 1 }); },
+  stoneRing(pan, v) { tone(988, 1.6, 'sine', 0.03 * v, 980, pan); tone(1482, 1.2, 'sine', 0.014 * v, null, pan, 0.05); },
+  thrum(pan, v) { tone(55, 1.4, 'sine', 0.16 * v, 52, pan); tone(110, 1.2, 'triangle', 0.05 * v, 104, pan, 0.1); },
   lanternChime(pan, v) { tone(1568, 0.9, 'sine', 0.04 * v, null, pan); tone(2093, 0.7, 'sine', 0.025 * v, null, pan, 0.12); },
   rope(pan, v) { const t = 0.8 + Math.random() * 0.6; tone(140 + Math.random() * 40, t, 'sawtooth', 0.025 * v, 120, pan); nz(t, 'bandpass', 1300, 18, 0.14 * v, pan); },
   screamHanged(pan, v) {
@@ -1603,6 +1606,16 @@ function update(dt) {
   G.heartT -= dt;
   if (G.fear > 0.12 && G.heartT <= 0) { G.beat = 1; SFX.heart(clamp(0.25 + G.fear * 0.9, 0.3, 1.1)); G.heartT = 60 / (60 + G.fear * 110); }
   updAmbience(dt);
+  // ----- collectables you can hear before you see: ritual statues ring softly, the blood statue thrums -----
+  if (R && G.forest) {
+    G.collT = (G.collT || 0) - dt;
+    if (G.collT <= 0) {
+      G.collT = 3.5;
+      let best = null, bd = 1e9;
+      for (const e of G.ents) if (e.kind === 'pick' && (e.item === 'ritual' || e.item === 'blood')) { const d = dist(e), lim = e.item === 'blood' ? 22 : 12; if (d < lim && d < bd) { bd = d; best = e; } }
+      if (best) { const lim = best.item === 'blood' ? 22 : 12; SFX[best.item === 'blood' ? 'thrum' : 'stoneRing'](panOf(best), Math.max(0.15, 1 - bd / lim)); }
+    }
+  }
   // ----- pickups -----
   for (let i = G.ents.length - 1; i >= 0; i--) {
     const e = G.ents[i]; if (e.kind !== 'pick' || dist(e) > 0.55) continue;
@@ -2105,11 +2118,11 @@ function isWater(x, y) { if (!G || !G.wat) return false; const sx = clamp(x * 2 
 function shuffle(a, rnd) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = (rnd() * (i + 1)) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; }
 // the first nights only wake the simpler creatures
 const SIMPLE = ['hound', 'stillman', 'widow', 'lantern', 'hanged', 'magpie'];
-// picks n creatures without repeats; creatures you have never photographed are three times as likely
+// picks n creatures without repeats; creatures you have never photographed are three times as likely, and ones whose ritual statue you lack twice as likely
 function pickNight(rnd, pool, n, weighted) {
   const left = pool.slice(), out = [];
   while (out.length < n && left.length) {
-    const w = left.map(t => weighted && !S.shot.includes(t) ? 3 : 1), sum = w.reduce((a, b) => a + b, 0);
+    const w = left.map(t => !weighted ? 1 : !S.shot.includes(t) ? 3 : !S.coll.ritual.includes(t) ? 2 : 1), sum = w.reduce((a, b) => a + b, 0);
     let r = rnd() * sum, i = 0; while (r >= w[i] && i < w.length - 1) r -= w[i++];
     out.push(left.splice(i, 1)[0]);
   }
@@ -2158,7 +2171,7 @@ function startForest(opts) {
   // tries: 2 = one wrong carving can be survived, the second opens the gate
   R = { seed, code, daily: !!opts.daily, combo, decoy, decoys, present, rune, logged: {}, tries: 2, surges: 0, time: 0, phase: 0, tip: 0, hasMap: false, taken: {}, cabinData, wrong: 0,
     read: {}, notesRead: [], visited: {}, gotMap: false, manualUsed: false, filmUsed: 0, closest: 99, earned: [], tips: {},
-    stranger: combo.some(t => !S.shot.includes(t)), bloodTaken: false, blood: null };
+    bloodTaken: false, blood: null };
   S.forest = S.forest || { runs: 0, wins: 0, best: 0 }; S.forest.runs++; save();
 
   const L = { name: 'The Hollow Woods', amb: 0.17, flicker: 0, quota: 0, tip: '', forest: true };
@@ -2228,6 +2241,27 @@ function startForest(opts) {
     return null;
   };
   const near = (p, r) => { for (let k = 0; k < 40; k++) { const x = p[0] + (rnd() - 0.5) * r * 2, y = p[1] + (rnd() - 0.5) * r * 2; if (free(x, y) && !isWater(x, y)) return [x, y]; } return p; };
+  // just off a path (a step or two, so the Pathkeeper can't make it unreachable): nearest to base if given, else anywhere
+  const offPath = (minD, base) => {
+    const pts = [];
+    for (const s of PATHS) {
+      const len = Math.hypot(s[2] - s[0], s[3] - s[1]), nx = -(s[3] - s[1]) / len, ny = (s[2] - s[0]) / len;
+      for (let d = 1; d < len - 1; d += 2) {
+        const x = s[0] + (s[2] - s[0]) * d / len, y = s[1] + (s[3] - s[1]) * d / len;
+        if (Math.hypot(x - START.x, y - START.y) < minD || Math.hypot(x - PORTAL.x, y - PORTAL.y) < 8 || CABINS.some(c => Math.hypot(x - c.x, y - c.y) < 6) || isWater(x, y) || Math.abs(y - streamY(x)) < 3) continue;
+        pts.push([x, y, nx, ny]);
+      }
+    }
+    if (!pts.length) return spot(minD);
+    let cand = pts;
+    if (base) cand = pts.slice().sort((a, b) => Math.hypot(a[0] - base[0], a[1] - base[1]) - Math.hypot(b[0] - base[0], b[1] - base[1])).slice(0, 4);
+    const q = cand[(rnd() * cand.length) | 0], side = rnd() < 0.5 ? 1 : -1;
+    for (const sd of [side, -side]) for (const o of [2.4, 1.8, 1.2]) {
+      const x = q[0] + q[2] * o * sd, y = q[1] + q[3] * o * sd;
+      if (free(x, y) && !isWater(x, y)) return [x, y];
+    }
+    return [q[0], q[1]];
+  };
   const spawnAt = {};
   for (const t of present) {
     spawnAt[t] = [];
@@ -2273,11 +2307,11 @@ function startForest(opts) {
   for (let k = 0; k < 3; k++) { const p = near(pathPoint(10) || spot(10), 2); addStatic('pick', 'battery', p[0], p[1], { item: 'battery' }); }
   // collectables: up to two ritual statues, each hidden near the creature it shows, and one blood statue that rises at the blood moon
   shuffle(present.filter(t => !S.coll.ritual.includes(t)), rnd).slice(0, 2).forEach(t => {
-    const base = spawnAt[t][0] || spot(20), p = near([base[0] + (rnd() - 0.5) * 12, base[1] + (rnd() - 0.5) * 12], 4);
+    const p = offPath(20, spawnAt[t][0]);
     addStatic('pick', 'ritualStatue', p[0], p[1], { item: 'ritual', mon: t, glow: 0.12 });
   });
   const bloodLeft = [0, 1, 2, 3, 4].filter(i => !S.coll.blood.includes(i));
-  if (bloodLeft.length) { const p = spot(30); R.blood = { id: bloodLeft[0], x: p[0], y: p[1], up: false }; }
+  if (bloodLeft.length) { const p = offPath(30); R.blood = { id: bloodLeft[0], x: p[0], y: p[1], up: false }; }
   // which tree stands in each tree cell, for trunk collision
   G.treeAt = new Int32Array(FW * FW).fill(-1);
   G.trees.forEach((t, i) => { const k = Math.floor(t.y) * FW + Math.floor(t.x); if (grid[k] === 2) G.treeAt[k] = i; });
@@ -2350,8 +2384,8 @@ function updRitual(dt) {
   const ph = Math.min(4, Math.floor(R.time / PHASE_LEN));
   if (ph !== R.phase) {
     R.phase = ph; SFX.sting();
-    if (ph >= 4) raiseBlood();
-    toast(['', 'The moon is rising. The woods are getting restless.', 'Half moon. They are moving faster now.', 'The moon is nearly full. The gate is widening.', '<span class="red">BLOOD MOON.</span> Shut the gate before it opens completely.'][ph], 5);
+    if (ph >= 3) raiseBlood();
+    toast(['', 'The moon is rising. The woods are getting restless.', 'Half moon. They are moving faster now.', 'The moon is nearly full, and turning red. The gate is widening.', '<span class="red">BLOOD MOON.</span> Shut the gate before it opens completely.'][ph], 5);
   }
   const fg = F ? F.G : G;
   fg.agg = 1 + R.phase * 0.12 + R.surges * 0.1;
@@ -2399,7 +2433,7 @@ function showForestEnd() {
   G.mode = 'menu';
   const st = S.forest; st.wins++; const first = !st.best || R.time < st.best; if (first) st.best = R.time;
   keepBest();
-  if (!R.wrong) award('clean'); if (!R.gotMap) award('nomap'); if (R.stranger) award('stranger'); if (R.bloodTaken) award('bloodWin'); if (st.wins >= 5) award('veteran');
+  if (!R.wrong) award('clean'); if (!R.gotMap) award('nomap'); if (R.combo.some(t => !S.beaten.includes(t))) award('stranger'); for (const t of R.combo) if (!S.beaten.includes(t)) S.beaten.push(t); if (R.bloodTaken) award('bloodWin'); if (st.wins >= 5) award('veteran');
   save(); cloudSave(true);
   const runes = Object.keys(R.logged).length;
   let h = `<p class="sub">THE HOLLOW WOODS</p><h1 style="font-size:2em">THE GATE IS SHUT</h1>
@@ -2613,7 +2647,7 @@ function updBurrower(m, d, p, dt) {
       m.pose = 'idle';
       if (d > 0.6 && d < 45) fmove(m, G.px, G.py, (d > 12 ? 2.4 : 1.7) * dt);
       if (m.soundT <= 0 && d < 14) { m.soundT = 2.5 + Math.random() * 2; SFX.rumble(pan, v * 0.5); }
-      if (d < 1.2 && G.stillT > 1.6 && m.cool <= 0 && !burrowSafe(G.px, G.py)) {
+      if (d < 1.2 && G.stillT > 1.6 && m.cool <= 0 && !burrowSafe(G.px, G.py) && !G.mons.some(l => l.type === 'listener' && l.state === 'listen' && dist(l) < 24)) {
         m.state = 'rise'; m.t = 0.9; m.sx = G.px; m.sy = G.py; m.x = G.px; m.y = G.py; SFX.rumble(pan, 1.2);
         if (!m.told) { m.told = 1; toast('The ground rumbles under your feet. MOVE!', 2); }
       }
@@ -3017,6 +3051,7 @@ function drawWoodsMap() {
   let h = `<div class="mt" style="${pct(x0, y0 - 14)}">THE HOLLOW WOODS · N to close</div>`;
   CABINS.forEach((c, i) => { const read = R.read[i]; h += `<div class="ml ${read ? 'read' : ''}" style="${pct(x0 + c.x * k, y0 + c.y * k + 3)}">${c.name.replace(/^The /, '')}${read ? ' ✓' : ''}</div>`; });
   h += `<div class="ml stones" style="${pct(x0 + PORTAL.x * k, y0 + PORTAL.y * k + 6)}">The stones</div>`;
+  const B = R.blood; if (B && B.up && !B.taken) { ctx.fillStyle = '#ff2a10'; ctx.fillRect(x0 + B.x * k - 2, y0 + B.y * k - 2, 4, 4); h += `<div class="ml stones" style="${pct(x0 + B.x * k, y0 + B.y * k + 3)}">Blood statue</div>`; }
   if ($('mapLabels').innerHTML !== h) $('mapLabels').innerHTML = h;
 }
 
@@ -3286,7 +3321,7 @@ const CAP = { growl: 'growling', yelp: 'a yelp', pant: 'panting', scrape: 'stone
   lowGrowl: 'a low growl', crunch: 'bones crunching', cry: 'a woman weeping', hum: 'a child humming', crack: 'twigs snapping', stoneBreath: 'stone breathing',
   moan: 'a moan', creak: 'wood creaking', lanternCall: 'someone calling to you', lanternChime: 'a chime', rope: 'a rope creaking', heavyStep: 'heavy footsteps',
   clicks: 'clicking', rumble: 'rumbling underground', hiss: 'hissing', tideVoices: 'voices in the fog', giggle: 'a child giggling', caw: 'cawing',
-  rootCreak: 'roots creaking', scratch: 'scratching', branch: 'a branch snaps' };
+  rootCreak: 'roots creaking', scratch: 'scratching', branch: 'a branch snaps', stoneRing: 'stone ringing softly', thrum: 'a low thrum' };
 const capLines = new Map();
 function caption(label, pan, v) {
   if (!S.set.captions || !G || G.mode !== 'play' || (v != null && v < 0.06)) return;
@@ -3314,7 +3349,7 @@ const ACH = [
   { id: 'magpie', name: 'Finders Keepers', text: 'Photograph the Magpie and get back what it stole.' },
   { id: 'clean', name: 'Steady Hand', text: 'Shut the gate without a single wrong carving.' },
   { id: 'nomap', name: 'Off the Map', text: 'Shut the gate without picking up the map.' },
-  { id: 'stranger', name: 'Stranger in the Woods', text: 'Shut the gate on a night when one that came through was a creature you had never photographed.' },
+  { id: 'stranger', name: 'Stranger in the Woods', text: 'Shut the gate on a creature you have never shut it on before.' },
   { id: 'bestiary', name: 'Field Guide', text: 'Reveal the rune of every creature in the woods (all 14).' },
   { id: 'veteran', name: 'Old Hand', text: 'Shut the gate on 5 different nights.' },
   { id: 'keepsake', name: 'Keepsake', text: 'Pick up your first collectable.' },
@@ -3375,13 +3410,13 @@ function collected() {
   if (S.coll.blood.length >= BLOOD_N) award('bloodAll');
   if (S.coll.draw.length >= DRAWINGS.length) award('drawAll');
 }
-// the blood statue only comes up out of the ground once the moon turns red
+// the blood statue comes up out of the ground once the moon starts to turn red (minute 9)
 function raiseBlood() {
   const B = R && R.blood; if (!B || B.up) return; B.up = true;
   const cur = G; if (F) G = F.G;
   addStatic('pick', 'bloodStatue', B.x, B.y, { item: 'blood', bid: B.id, emit: true, glow: 0.6, far: 40 });
   G = cur;
-  SFX.stoneBreath(0, 0.6); tipOnce('blood', '<span class="red">Something red rises out of the earth.</span> A blood statue, somewhere in the woods. Its glow shows through the trees.', 5);
+  SFX.stoneBreath(0, 0.6); tipOnce('blood', '<span class="red">Something red rises out of the earth.</span> A blood statue, close to a path. Its glow shows through the trees, and it is marked on the map.', 5);
 }
 // keys appear on the edge list once they matter; they stay there on later nights
 function seeKey(k) { if (S.keys[k]) return; S.keys[k] = 1; save(); updKeys(); }
@@ -3583,7 +3618,7 @@ function showColl() {
   let h = `<h2>COLLECTION</h2><p class="sub">${collCount()} of ${COLL_MAX} found. Collectables are kept for good, win or lose.</p>`;
   h += `<h3 class="ch">Ritual statues (${c.ritual.length}/${POOL.length})</h3><p class="tip">Small stone carvings, one for each creature. They hide near the creature they show, on nights it is out.</p><div class="cgrid">`;
   for (const t of POOL) { const got = c.ritual.includes(t); h += `<div class="ci ${got ? 'got' : ''}"><img src="${SP.ritualStatue.canvas.toDataURL()}"><small>${got ? MON[t].name : '???'}</small></div>`; }
-  h += `</div><h3 class="ch">Blood statues (${c.blood.length}/${BLOOD_N})</h3><p class="tip">One rises out of the earth when the moon turns red. Take it, then shut the gate before it opens.</p><div class="cgrid">`;
+  h += `</div><h3 class="ch">Blood statues (${c.blood.length}/${BLOOD_N})</h3><p class="tip">One rises near a path when the moon starts to turn red (around minute 9). Listen for a low thrum. Take it, then shut the gate.</p><div class="cgrid">`;
   for (let i = 0; i < BLOOD_N; i++) { const got = c.blood.includes(i); h += `<div class="ci ${got ? 'got' : ''}"><img src="${SP.bloodStatue.canvas.toDataURL()}"><small>${got ? 'Blood statue ' + (i + 1) : '???'}</small></div>`; }
   h += `</div><h3 class="ch">Drawings (${c.draw.length}/${DRAWINGS.length})</h3><p class="tip">A child's drawings. They turn up in the cabins where you already know the clue.</p><div class="cgrid">`;
   DRAWINGS.forEach((d, i) => { const got = c.draw.includes(i); h += got ? `<button class="ci got" data-act="draw" data-arg="${i}"><img src="${drawingImg(i)}"><small>Drawing ${i + 1}</small></button>` : `<div class="ci"><div class="blank"></div><small>???</small></div>`; });
