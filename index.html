@@ -119,7 +119,7 @@ button.primary{font-size:1.15em;padding:.6em 2em;border-color:#c9a46a;background
 button:focus-visible{outline:2px solid #f0cf8a;outline-offset:2px}
 @media (prefers-reduced-motion: reduce){#panel[data-view="title"] h1,#panel[data-view="title"] .tmenu button::after{animation:none!important}#panel[data-view="title"] button.primary{transition:none}}
 #panel .spacer{flex:1 0 2%}
-#manual{position:absolute;inset:4% 5%;display:none;background:#c9b994;color:#2a1f14;padding:2% 3%;box-sizing:border-box;overflow:auto;font-family:Georgia,"Times New Roman",serif;box-shadow:0 0 0 3px #3a2a1a,0 0 40px #000}
+#manual{position:absolute;inset:4% 5%;display:none;flex-direction:column;background:#c9b994;color:#2a1f14;padding:2% 3%;box-sizing:border-box;overflow:hidden;font-family:Georgia,"Times New Roman",serif;box-shadow:0 0 0 3px #3a2a1a,0 0 40px #000}
 #manual h2{margin:.1em 0 .3em;letter-spacing:.15em}
 #manual .cols{display:flex;gap:4%}
 #manual .clist{width:34%}
@@ -175,6 +175,36 @@ button:focus-visible{outline:2px solid #f0cf8a;outline-offset:2px}
 #manual .pickme{position:absolute;right:.8em;bottom:.6em;background:#7a2a1a;color:#f3e6c8;font-size:.75em;padding:.15em .7em;opacity:0}
 #manual .elist.picking .entry:hover .pickme{opacity:1}
 #manual .foot{margin-top:1em;font-size:.8em;font-style:italic;color:#5a4428}
+#manual .mhead{flex:none;border-bottom:2px solid #7a6446;padding-bottom:.45em;margin-bottom:.6em}
+#manual .mbody{flex:1;min-height:0;overflow:auto;padding-right:.6em}
+#manual .tabs{align-items:center;flex-wrap:wrap;margin-bottom:.35em}
+#manual .tclose{margin-left:auto;font-size:.72em;font-style:italic;color:#5a4428}
+#manual .live{margin:0;font-size:.78em;font-style:italic;color:#6a3a1a}
+#manual .live.close{font-style:normal;font-weight:bold;color:#f3e6c8;background:#8a1a10;padding:.25em .7em;display:inline-block;animation:mwarn .6s ease-in-out infinite alternate}
+@keyframes mwarn{to{background:#c02a18}}
+#manual .entry.row{cursor:pointer;padding:.5em .9em;margin-bottom:.45em}
+#manual .entry.row:hover{background:#e6d8b4}
+#manual .entry p.sub{margin:.15em 0 0 2.7em;font-size:.8em;color:#4a3a26;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#manual h4 small{text-transform:none;letter-spacing:0;font-weight:normal;font-style:italic}
+#manual .back{font-family:inherit;font-size:.82em;background:none;border:0;color:#7a2a1a;cursor:pointer;padding:0;margin:0 0 .6em}
+#manual .page{border:2px solid #7a6446;background:#d8c9a4;padding:.9em 1.2em}
+#manual .page p{margin:.55em 0;font-size:.92em;line-height:1.55}
+#manual .page .ehead h3{font-size:1.15em;letter-spacing:.1em}
+#manual .pphoto{display:block;width:46%;margin:.7em 0 .4em;border:4px solid #efe6d0;box-shadow:0 2px 6px rgba(0,0,0,.35);image-rendering:pixelated}
+#manual .tsum{background:#d8c9a4;border:1px solid #9a8462;padding:.7em 1em;font-size:.9em;line-height:1.5}
+#manual .tdone{margin:.5em 0 0;font-weight:bold;color:#5a1a7a}
+#manual .tbar{display:flex;flex-wrap:wrap;gap:.4em 1.6em;margin-top:.45em;font-size:.88em;color:#4a3a26}
+#manual .tgrid{display:grid;grid-template-columns:1fr 1fr;gap:.6em;margin:.9em 0}
+#manual .tcard{display:flex;gap:.8em;align-items:center;border:2px solid #9a8462;background:#d8c9a4;padding:.55em .8em}
+#manual .tcard.in{border-color:#6a2a8a;background:#ddd0e6}
+#manual .tcard.out{opacity:.7;background:#cfc6b0}
+#manual .tcard b{display:block}
+#manual .tcard small{display:block;font-size:.78em;color:#4a3a26}
+#manual .tcard em{display:block;font-size:.8em;margin-top:.15em}
+#manual .tcard.in em{color:#5a1a7a;font-style:normal;font-weight:bold}
+#manual .trune{flex:none;width:2.8em;height:3.3em;display:flex;align-items:center;justify-content:center;background:#1a1020;border:1px solid #4a2a60}
+#manual .trune img{width:2.2em;image-rendering:pixelated}
+#manual .trune span{color:#7a6a8a;font-size:1.3em}
 button{font:inherit;background:#1a1410;color:#e0d4b8;border:1px solid #6a5440;padding:.45em 1.2em;margin:.3em;cursor:pointer}
 button:hover{background:#3a2a1e}
 button:disabled{opacity:.35;cursor:default}
@@ -1050,6 +1080,7 @@ function refreshMenu() { if ($('panel').style.display !== 'none' && $('panel').d
    AUDIO (all synthesized)
    ===================================================================== */
 const AU = { ctx: null };
+function muffle(on) { if (AU.muf) AU.muf.frequency.setTargetAtTime(on ? 900 : 20000, AU.ctx.currentTime, 0.12); }
 function audioInit() {
   if (AU.ctx) { if (AU.ctx.state === 'suspended') AU.ctx.resume(); return; }
   try {
@@ -1057,7 +1088,8 @@ function audioInit() {
     AU.ctx = c; AU.master = c.createGain(); AU.master.gain.value = S.set.vol;
     // limiter: lets screams be very loud without crackling when several sounds overlap
     const lim = c.createDynamicsCompressor(); lim.threshold.value = -10; lim.knee.value = 6; lim.ratio.value = 12; lim.attack.value = 0.003; lim.release.value = 0.25;
-    AU.master.connect(lim); lim.connect(c.destination);
+    AU.muf = c.createBiquadFilter(); AU.muf.type = 'lowpass'; AU.muf.frequency.value = 20000;
+    AU.master.connect(AU.muf); AU.muf.connect(lim); lim.connect(c.destination);
     const nb = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = nb.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     AU.noise = nb;
@@ -1693,6 +1725,7 @@ function update(dt) {
     const rd = dist(m), p = m.proj;
     m.soundT -= dt;
     if (G.forest && rd > 30 && !NO_SLEEP.has(m.type)) continue; // far away: asleep
+    if (R && p && p.on && rd < 20) (R.seen || (R.seen = {}))[m.type] = 1; // for the Tonight page
     if (m.tut) { m.pose = 'idle'; continue; } // the tutorial creature holds still for its picture
     const d = shut && m.type !== 'child' ? 99 : rd; // shut in a burrow: nothing outside knows where you are
     if (m.type === 'hound') danger = Math.max(danger, updHound(m, d, p, mdt));
@@ -1713,6 +1746,7 @@ function update(dt) {
   // fear: how close the nearest monster is, or how much danger you are in, whichever is worse
   let near = 1e9;
   for (const m of G.mons) if (fearsome(m)) near = Math.min(near, dist(m));
+  if (G.manualOpen) manualDanger(false);
   if (R && G.forest && near < R.closest) R.closest = near; // the closest call, for the end-of-night stats
   const prox = clamp(1 - (near - 1.5) / 11, 0, 1);
   const want = clamp(Math.max(danger, prox * 0.85), 0, 1);
@@ -2568,6 +2602,7 @@ function startTutorial() {
   G.film = 6; G.battery = 0.55;
   // a hound clue you haven't matched yet, so the matching lesson is a real one
   const clueId = ['bones', 'claws'].find(c => !S.links[c]) || 'bones';
+  manualTab = 'clues';
   G.tut = { step: 0, okT: 0, turned: 0, la: G.ang, got: {}, clueId, fresh: !S.links[clueId], mon: null, stones: [] };
   addStatic('note', 'note', 13.5, 4.5, { noteId: null, title: 'A note on the floor', text: TUT_NOTE });
   addStatic('clue', CLUES[clueId].spr, 18.5, 1.6, { id: clueId, glow: 0.22 });
@@ -3861,8 +3896,8 @@ function entryProgress(id) { let n = 0; for (const c in S.links) if (S.links[c] 
 function toggleManual() {
   if (!G || G.mode !== 'play') return;
   G.manualOpen = !G.manualOpen;
-  if (G.manualOpen) { G.camUp = false; selClue = null; manualMsg = ''; if (R) R.manualUsed = true; renderManual(); $('manual').style.display = 'block'; G.suppressPause = true; unlock(); SFX.page(); }
-  else { $('manual').style.display = 'none'; lock(); SFX.page(); }
+  if (G.manualOpen) { G.camUp = false; selClue = null; manualMsg = ''; if (R) R.manualUsed = true; manualEntry = null; renderManual(); $('manual').style.display = 'flex'; G.suppressPause = true; unlock(); SFX.page(); muffle(true); }
+  else { $('manual').style.display = 'none'; lock(); SFX.page(); muffle(false); }
 }
 function redact(n) { return `<span class="redact">${'█'.repeat(n)}</span>`; }
 // what each blank entry is about, so a clue can be matched by reading rather than by guessing
@@ -3872,32 +3907,60 @@ const HINTS = { hound: 'eyeless dogs, gnawed bones, claw marks', stillman: 'a gr
   tide: 'fog, rags, the valleys', child: 'dolls, counting, hide and seek', guest: 'hats, doors, knocking',
   magpie: 'nests, birds, shiny stolen things', pathkeeper: 'paths, roots, a lost shoe' };
 const clueWait = {};
-let manualTab = 'clues';
-function manualTabs() {
-  return `<div class="tabs"><button data-tab="clues" class="${manualTab === 'clues' ? 'on' : ''}">Clues</button><button data-tab="notes" class="${manualTab === 'notes' ? 'on' : ''}">Notes (${S.notes.length})</button></div>`;
+let manualTab = 'clues', manualEntry = null;
+// the top of the manual stays put while the pages scroll under it
+function manualHead() {
+  const nt = tonightNotes().length, old = S.notes.filter(id => !tonightNotes().includes(id)).length;
+  const tab = (id, label) => `<button data-tab="${id}" class="${manualTab === id ? 'on' : ''}">${label}</button>`;
+  return `<div class="mhead"><h2>THE MANUAL</h2><div class="tabs">${tab('tonight', 'Tonight')}${tab('clues', 'Clues and creatures')}${tab('notes', `Notes (${nt})`)}${old ? tab('old', `Old notes (${old})`) : ''}<span class="tclose">TAB or ESC to close</span></div>
+  <p class="live" id="mLive">The woods keep moving while you read, at a third of the speed.</p></div>`;
 }
+function showManual(body) { $('manual').innerHTML = manualHead() + `<div class="mbody">${body}</div>`; manualDanger(true); }
+// tonight's notes: the ones read tonight, and the journal, which is true every night
+function tonightNotes() {
+  const t = R ? R.notesRead.slice() : [];
+  if (S.notes.includes('journal') && !t.includes('journal')) t.unshift('journal');
+  return t;
+}
+const noteCard = id => `<div class="ncard"><h3>${noteTitle(id)}</h3><p>${noteText(id)}</p></div>`;
 function renderNotes() {
-  // the journal is true every night, so it goes with tonight's notes once you have it
-  const tonight = R ? R.notesRead.slice() : [];
-  if (S.notes.includes('journal') && !tonight.includes('journal')) tonight.unshift('journal');
-  const earlier = S.notes.filter(id => !tonight.includes(id));
-  const card = id => `<div class="ncard"><h3>${noteTitle(id)}</h3><p>${noteText(id)}</p></div>`;
-  let h = `<h2>THE MANUAL</h2>${manualTabs()}<div class="note">Every note you read is kept here for good.</div>`;
-  h += `<h3 class="nhead">Found tonight</h3>`;
-  h += tonight.length ? tonight.map(card).join('') : `<p class="note">You haven't read any notes tonight. They're on the tables in the cabins.</p>`;
-  if (earlier.length) {
-    h += `<h3 class="nhead">From earlier nights</h3><p class="note">Different creatures come through the gate each night. These notes were true on the night you found them, so don't trust them about tonight.</p>`;
-    h += earlier.map(card).join('');
+  const t = tonightNotes();
+  showManual(t.length ? t.map(noteCard).join('') : `<p class="empty">You haven't read any notes tonight. They're on the tables in the cabins.</p>`);
+}
+function renderOldNotes() {
+  const t = tonightNotes(), old = S.notes.filter(id => !t.includes(id));
+  showManual(`<p class="empty">Notes from earlier nights. Different creatures come through the gate each night, so these don't tell you anything about tonight.</p>` + old.map(noteCard).join(''));
+}
+// what tonight's notes say about each creature: 'in' came through, 'out' was always here
+function noteVerdicts() {
+  const v = {};
+  if (R) for (const id of R.notesRead) { const [k, a, b] = String(id).split(':'); if (k === 'confirm' && b) v[b] = 'in'; if (k === 'native' && a) v[a] = 'out'; }
+  return v;
+}
+function renderTonight() {
+  if (!R || R.tut) { showManual(`<p class="empty">On a night in the woods, this page keeps track of the creatures you've seen, their runes, and what the notes say about them.</p>`); return; }
+  const v = noteVerdicts(), np = R.present.length;
+  const list = POOL.filter(t => (R.seen && R.seen[t]) || R.logged[t] || v[t]);
+  const nin = list.filter(t => v[t] === 'in').length, nout = list.filter(t => v[t] === 'out').length;
+  let h = `<div class="tsum"><b>${np} creatures</b> are in the woods tonight. <b>3</b> came through the gate, and <b>${np - 3}</b> ${np - 3 > 1 ? 'were' : 'was'} always here.
+   <div class="tbar"><span>Runes revealed <b>${Object.keys(R.logged).length} of ${np}</b></span><span>Came through, by the notes <b>${nin} of 3</b></span><span>Always here, by the notes <b>${nout} of ${np - 3}</b></span></div>${nout === np - 3 ? `<p class="tdone">You know every creature that was always here. The other 3 came through.</p>` : nin === 3 ? `<p class="tdone">You know all 3 that came through.</p>` : ''}</div>`;
+  if (!list.length) h += `<p class="empty">Nothing yet. Creatures show up here once you've seen them or read a note about them.</p>`;
+  h += `<div class="tgrid">`;
+  for (const t of list) {
+    const k = v[t] || '', st = k === 'in' ? 'Came through. A note says so.' : k === 'out' ? 'Always here. An old resident says so. Leave its rune out.' : 'No note about it yet.';
+    h += `<div class="tcard ${k}"><div class="trune">${R.logged[t] ? `<img src="${RUNE_IMG[R.rune[t]]}" alt="">` : '<span>?</span>'}</div><div><b>${MON[t].name}</b>
+     <small>${R.logged[t] ? 'Rune revealed' : (R.seen && R.seen[t]) ? 'Seen, but no rune yet. Photograph it.' : 'Not seen yet'}</small><em>${st}</em></div></div>`;
   }
-  h += `<p class="note">TAB or ESC to close.</p>`;
-  $('manual').innerHTML = h;
+  h += `</div><p class="empty">Notes about the circle say which creatures came through. Notes from old residents say which were always here. If you know all the ones that were always here, the rest came through.</p>`;
+  showManual(h);
 }
 function renderManual() {
   if (manualTab === 'notes') return renderNotes();
+  if (manualTab === 'old') return renderOldNotes();
+  if (manualTab === 'tonight') return renderTonight();
   const picking = selClue && CLUES[selClue], now = performance.now();
   const open = S.clues.filter(id => !S.links[id]), matched = S.clues.filter(id => S.links[id]);
-  let h = `<h2>THE MANUAL</h2>${manualTabs()}`;
-  h += `<ol class="howto"><li><b>Pick a clue</b> you found in the woods or the cabins.</li><li><b>Read it</b>, then pick the creature page it sounds like.</li><li>Each right match <b>uncovers a line</b> on how to survive that creature.</li></ol>`;
+  let h = `<ol class="howto"><li><b>Pick a clue</b> you found in the woods or the cabins.</li><li><b>Read it</b>, then pick the creature it sounds like.</li><li>Each right match <b>uncovers a line</b> on how to survive that creature.</li></ol>`;
   h += `<div class="cols"><div class="clist"><h4>Clues to match (${open.length})</h4>`;
   if (!S.clues.length) h += `<p class="empty">Nothing yet. Press E on anything strange you find. Photos of creatures count too.</p>`;
   else if (!open.length) h += `<p class="empty">All matched. Find more clues to uncover more.</p>`;
@@ -3910,44 +3973,66 @@ function renderManual() {
     for (const id of matched) { const en = ENTRIES.find(x => x.id === CLUES[id].mon); h += `<button class="clue done" data-clue="${id}"><b>${CLUES[id].name}</b><small>${en ? en.title : ''}</small></button>`; }
   }
   h += `</div><div class="elist ${picking ? 'picking' : ''}">`;
-  if (picking) h += `<div class="ask"><b>Which creature is this about?</b><p>${quoted(CLUES[selClue].text)}</p>Pick its page below. <button class="link" data-cancel="1">Cancel</button></div>`;
-  else if (manualMsg) h += `<div class="ask ${manualMsgK}">${manualMsg}</div>`;
-  else h += `<h4>Creature pages</h4>`;
-  for (const en of ENTRIES) {
-    const p = Math.min(3, entryProgress(en.id)), lines = [en.rule, en.detail, en.extra];
-    h += `<div class="entry ${p ? '' : 'locked'}" data-entry="${en.id}"><div class="ehead"><span class="num">${en.num}</span><h3>${p ? en.title : 'Unknown creature'}</h3><span class="dots" title="${p} of 3 lines uncovered">${'●'.repeat(p)}${'○'.repeat(3 - p)}</span></div>`;
-    if (p < 3) h += `<p class="hint">Clues about: ${HINTS[en.id]}</p>`;
+  const en = !picking && manualEntry && ENTRIES.find(x => x.id === manualEntry);
+  if (en) {
+    // one creature's full page
+    const p = Math.min(3, entryProgress(en.id)), lines = [en.rule, en.detail, en.extra], ph = S.best[en.id];
+    h += `<button class="back" data-back="1">← All creatures</button><div class="page"><div class="ehead"><span class="num">${en.num}</span><h3>${p ? en.title : 'Unknown creature'}</h3><span class="dots" title="${p} of 3 lines uncovered">${'●'.repeat(p)}${'○'.repeat(3 - p)}</span></div>`;
+    if (ph) h += `<img class="pphoto" src="${ph.url}" alt="Your best photo of it">`;
+    if (!p) h += `<p>You don't know anything about this creature yet. Match a clue to it to uncover its first line.</p>`;
     for (let i = 0; i < p; i++) h += `<p>${lines[i]}</p>`;
-    if (p < 3) h += `<p class="more">${3 - p} more ${3 - p > 1 ? 'lines' : 'line'} to uncover</p>`;
-    if (picking) h += `<span class="pickme">It's this one</span>`;
+    if (p < 3) h += `<p class="hint">Clues about it: ${HINTS[en.id]}</p><p class="more">${3 - p} more ${3 - p > 1 ? 'lines' : 'line'} to uncover</p>`;
     h += `</div>`;
+  } else {
+    if (picking) h += `<div class="ask"><b>Which creature is this about?</b><p>${quoted(CLUES[selClue].text)}</p>Pick it below. <button class="link" data-cancel="1">Cancel</button></div>`;
+    else if (manualMsg) h += `<div class="ask ${manualMsgK}">${manualMsg}</div>`;
+    else h += `<h4>Creatures <small>(click one to read its page)</small></h4>`;
+    // a compact row per creature: what it is, how much you know, and the first thing to know about it
+    for (const e of ENTRIES) {
+      const p = Math.min(3, entryProgress(e.id));
+      const sub = picking || !p ? `Clues about it: ${HINTS[e.id]}` : e.rule.replace(/<[^>]+>/g, '');
+      h += `<div class="entry row ${p ? '' : 'locked'}" data-entry="${e.id}"><div class="ehead"><span class="num">${e.num}</span><h3>${p ? e.title : 'Unknown creature'}</h3><span class="dots" title="${p} of 3 lines uncovered">${'●'.repeat(p)}${'○'.repeat(3 - p)}</span></div><p class="sub">${sub}</p>${picking ? '<span class="pickme">It\'s this one</span>' : ''}</div>`;
+    }
   }
-  h += `</div></div><p class="foot">Clues and matches are kept for good. Time slows while the manual is open, but it doesn't stop. TAB or ESC to close.</p>`;
-  $('manual').innerHTML = h;
+  h += `</div></div><p class="foot">Clues and matches are kept for good.</p>`;
+  showManual(h);
+}
+// while the manual is open: if something gets close, say so loudly
+function manualDanger(redraw) {
+  if (!G || !G.manualOpen) return;
+  let near = 1e9; for (const m of G.mons) if (!m.gone && !m.hidden && !m.tut && fearsome(m)) near = Math.min(near, dist(m));
+  const close = near < 7, el = $('mLive'); if (!el) return;
+  if (close === !!el.dataset.close && !redraw) return;
+  el.dataset.close = close ? '1' : '';
+  el.className = 'live' + (close ? ' close' : '');
+  el.textContent = close ? 'Something is close. Close the manual (TAB) and look around!' : 'The woods keep moving while you read, at a third of the speed.';
+  if (close && !redraw) SFX.deny();
 }
 let manualMsgK = '';
 const quoted = s => /^["“]/.test(s) ? s : `"${s}"`;
 $('manual').addEventListener('click', e => {
   const tb = e.target.closest('[data-tab]');
-  if (tb) { manualTab = tb.dataset.tab; selClue = null; manualMsg = ''; SFX.click(); renderManual(); return; }
+  if (tb) { manualTab = tb.dataset.tab; selClue = null; manualMsg = ''; manualEntry = null; SFX.click(); renderManual(); $('manual').querySelector('.mbody').scrollTop = 0; return; }
   if (e.target.closest('[data-cancel]')) { selClue = null; manualMsg = ''; SFX.click(); renderManual(); return; }
+  if (e.target.closest('[data-back]')) { manualEntry = null; SFX.click(); renderManual(); return; }
   const c = e.target.closest('[data-clue]'), en = e.target.closest('[data-entry]');
   if (c && S.links[c.dataset.clue]) {
     // a matched clue can still be reread
     const cl = CLUES[c.dataset.clue], ent = ENTRIES.find(x => x.id === cl.mon);
-    selClue = null; manualMsgK = ''; manualMsg = `<b>${cl.name}</b><p>${quoted(cl.text)}</p>Matched to ${ent ? ent.title : 'its page'}.`; SFX.click(); renderManual(); return;
+    selClue = null; manualEntry = null; manualMsgK = ''; manualMsg = `<b>${cl.name}</b><p>${quoted(cl.text)}</p>Matched to ${ent ? ent.title : 'its page'}.`; SFX.click(); renderManual(); return;
   }
-  if (c) { selClue = selClue === c.dataset.clue ? null : c.dataset.clue; manualMsg = ''; SFX.click(); renderManual(); return; }
+  if (c) { selClue = selClue === c.dataset.clue ? null : c.dataset.clue; manualMsg = ''; manualEntry = null; SFX.click(); renderManual(); return; }
+  if (en && !selClue) { manualEntry = en.dataset.entry; manualMsg = ''; SFX.click(); renderManual(); return; }
   if (en && selClue) {
     const ent = ENTRIES.find(x => x.id === en.dataset.entry);
     if (CLUES[selClue].mon === en.dataset.entry) {
       S.links[selClue] = true; save(); SFX.pick();
       const p = Math.min(3, entryProgress(ent.id));
-      manualMsgK = 'ok'; manualMsg = `<b>That's a match.</b> ${p >= 3 ? `You now know everything about ${ent.title}.` : `A new line about ${p > 1 ? ent.title : 'this creature'} is readable.`}`;
+      manualMsgK = 'ok'; manualMsg = `<b>That's a match.</b> ${p >= 3 ? `You now know everything about ${ent.title}.` : `A new line about ${p > 1 ? ent.title : 'this creature'} is readable.`} Click it to read its page.`;
     } else {
       // a wrong guess smudges the ink: that clue can't be tried again for a few seconds
       const id = selClue; clueWait[id] = performance.now() + 5000; SFX.deny();
-      manualMsgK = 'no'; manualMsg = `<b>Not quite.</b> That clue isn't about this creature. Have another look at the "Clues about" lines and try a different page in a few seconds.`;
+      manualMsgK = 'no'; manualMsg = `<b>Not quite.</b> That clue isn't about this creature. Have another look at the "Clues about it" lines and try a different one in a few seconds.`;
       setTimeout(() => { if (G && G.manualOpen) renderManual(); }, 5100);
     }
     selClue = null; renderManual();
@@ -4104,7 +4189,7 @@ function pause() { if (!G || G.mode !== 'play') return; G.mode = 'paused'; G.cam
 function resume() { if (!G) return; hidePanel(); $('hud').style.display = 'block'; G.mode = 'play'; lock(true); }
 function die(by) {
   if (G.mode !== 'play') return;
-  G.mode = 'jump'; G.killer = by; G.jt = 1.4; G.manualOpen = false; $('manual').style.display = 'none'; hideReading();
+  G.mode = 'jump'; G.killer = by; G.jt = 1.4; G.manualOpen = false; $('manual').style.display = 'none'; muffle(false); hideReading();
   $('hud').style.display = 'none'; SFX.jump(by);
 }
 function showDead() {
