@@ -100,6 +100,11 @@ button.primary{font-size:1.15em;padding:.6em 2em;border-color:#c9a46a;background
   box-shadow:inset 0 2px 0 rgba(255,220,160,.22),inset 0 -3px 0 rgba(0,0,0,.45);transition:filter .12s,transform .12s}
 #panel[data-view="title"] button.primary:hover,#panel[data-view="title"] button.primary:focus-visible{filter:brightness(1.25) saturate(1.1);transform:rotate(-.4deg) translateX(3px);outline:none;
   box-shadow:inset 0 0 0 2px #f0cf8a,inset 0 0 0 4px rgba(0,0,0,.6),inset 0 2px 0 rgba(255,220,160,.22)}
+/* two boards on one trail post: the tutorial sits above, smaller and tilted the other way */
+#panel[data-view="title"] .signs{display:flex;flex-direction:column;align-items:flex-start;gap:0;margin:.2em 0 .3em;padding-left:1.4em;background:linear-gradient(90deg,transparent 2.1em,#3a2614 2.1em 2.9em,#24170c 2.9em 3.1em,transparent 3.1em)}
+#panel[data-view="title"] .signs button.primary{margin:.25em 0}
+#panel[data-view="title"] button.primary.sign2{font-size:.9em;padding:.6em 2.2em .55em 2.4em;transform:rotate(1.4deg);filter:saturate(.85) brightness(.92)}
+#panel[data-view="title"] button.primary.sign2:hover,#panel[data-view="title"] button.primary.sign2:focus-visible{filter:brightness(1.2) saturate(1.05);transform:rotate(.5deg) translateX(3px)}
 #panel[data-view="title"] .tmenu{display:grid;grid-template-columns:1fr 1fr;gap:.15em .6em;width:44%;max-width:44%}
 #panel[data-view="title"] .tmenu button{position:relative;margin:0;text-align:left;font-family:Georgia,"Times New Roman",serif;font-size:.92em;letter-spacing:.04em;padding:.5em .9em;background:none;border:0;color:#d4c7a8}
 #panel[data-view="title"] .tmenu button::before{content:'';position:absolute;inset:0;opacity:0;transition:opacity .1s;pointer-events:none;
@@ -3997,9 +4002,9 @@ function showTitle() {
   panel(`<h1>LAST EXPOSURE</h1><p class="kicker">THE HOLLOW WOODS</p>
   <div class="letter">Someone lit the old stone circle on the hill. Three things came through the gate. Photograph each creature to reveal its rune, work out which three came through, and carve their runes at the stones before the blood moon.</div>
   ${touchOnly() ? '<p class="red">This game needs a keyboard and mouse. It can\'t be played on a phone or tablet.</p>' : ''}
-  <button data-act="forest" class="primary">Enter the woods</button>
-  ${!S.tutDone && !st.wins ? '<p class="sub" style="margin:.2em 0 .4em">New here? Play the <b>Tutorial</b> first. It takes about 3 minutes.</p>' : ''}
-  <div class="tmenu"><button data-act="tutorial">Tutorial</button><button data-act="shared">Today's night</button><button data-act="help">How to play</button><button data-act="best">Bestiary ${cnt(S.shot.length, POOL.length)}</button><button data-act="coll">Collection ${cnt(collCount(), COLL_MAX)}</button><button data-act="ach">Achievements ${cnt(achCount(), ACH.length)}</button><button data-act="settings">Settings</button></div>
+  <div class="signs"><button data-act="tutorial" class="primary sign2">Tutorial</button><button data-act="forest" class="primary">Enter the woods</button></div>
+  ${!S.tutDone && !st.wins ? '<p class="sub" style="margin:0 0 .5em">New here? Start with the tutorial. It takes about 3 minutes.</p>' : ''}
+  <div class="tmenu"><button data-act="shared">Today's night</button><button data-act="help">How to play</button><button data-act="best">Bestiary ${cnt(S.shot.length, POOL.length)}</button><button data-act="coll">Collection ${cnt(collCount(), COLL_MAX)}</button><button data-act="ach">Achievements ${cnt(achCount(), ACH.length)}</button><button data-act="settings">Settings</button></div>
   <p class="sub" style="margin-top:.8em">${st.runs ? `Nights survived: ${st.wins} of ${st.runs}${st.best ? ' · Best time ' + fmtT(st.best) : ''} · ` : ''}Best played with headphones, in the dark.</p>
   <p class="save">${saveStatus()}</p><div id="gsiBtn"></div>`, 'title');
   renderGsi();
