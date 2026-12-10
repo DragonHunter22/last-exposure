@@ -71,6 +71,14 @@ button.primary{font-size:1.15em;padding:.6em 2em;border-color:#c9a46a;background
 #reading i{display:block;margin-top:.6em;font-size:.8em;color:#8d806a}
 #panel{position:absolute;inset:0;display:none;align-items:center;justify-content:flex-start;flex-direction:column;background:rgba(0,0,0,.93);overflow:auto;padding:3% 5%;box-sizing:border-box;text-align:center}
 #panel>*{flex-shrink:0}
+#panel[data-view="title"]{background:linear-gradient(90deg,rgba(0,0,0,.9) 0%,rgba(0,0,0,.8) 38%,rgba(0,0,0,.3) 52%,rgba(0,0,0,0) 62%);align-items:flex-start;text-align:left;padding-left:4%}
+#panel[data-view="title"]>*{max-width:44%;margin-left:0;margin-right:0}
+#panel[data-view="title"] .letter,#panel[data-view="title"] .tip{max-width:44%}
+#panel[data-view="title"] h1{font-size:2.3em;letter-spacing:.18em}
+#panel[data-view="title"] .letter{font-size:.92em;margin:.5em 0 .8em}
+#panel[data-view="title"] button.primary{min-width:15em;text-align:left;margin:.2em 0 .5em}
+#panel[data-view="title"] .tmenu{display:grid;grid-template-columns:1fr 1fr;gap:.35em;width:44%;max-width:44%}
+#panel[data-view="title"] .tmenu button{margin:0;text-align:left;font-size:.85em;padding:.4em .8em;background:rgba(26,20,16,.85)}
 #panel .spacer{flex:1 0 2%}
 #manual{position:absolute;inset:4% 5%;display:none;background:#c9b994;color:#2a1f14;padding:2% 3%;box-sizing:border-box;overflow:auto;font-family:Georgia,"Times New Roman",serif;box-shadow:0 0 0 3px #3a2a1a,0 0 40px #000}
 #manual h2{margin:.1em 0 .3em;letter-spacing:.15em}
@@ -3550,13 +3558,11 @@ function showTitle() {
   if (AU.amb) AU.amb.gain.setTargetAtTime(0.02, AU.ctx.currentTime, 1);
   const st = S.forest;
   panel(`<h1>LAST EXPOSURE</h1><p class="sub">THE HOLLOW WOODS</p>
-  <div class="letter">Someone lit the old stone circle on the hill. Three things came through the gate, and more of the woods wake every hour the moon climbs.<br><br>Photograph each creature to reveal its rune. Work out which three came through, and which one was always here. Carve the right runes at the stones before the blood moon.</div>
-  <p class="tip">Every night is different: which monsters come through, which rune each one carries, and where everything hides. The cabins hold the clues. The violet light on the hill marks the stones.</p>
+  <div class="letter">Someone lit the old stone circle on the hill. Three things came through the gate. Photograph each creature to reveal its rune, work out which three came through, and carve their runes at the stones before the blood moon.</div>
   ${touchOnly() ? '<p class="red">This game needs a keyboard and mouse. It can\'t be played on a phone or tablet.</p>' : ''}
-  <button data-act="forest" class="primary">Enter the woods</button><br>
-  <button data-act="shared">Today's night &amp; night codes</button><br>
-  <button data-act="help">How to play</button><button data-act="best">Bestiary (${S.shot.length}/${POOL.length})</button><button data-act="coll">Collection (${collCount()}/${COLL_MAX})</button><button data-act="ach">Achievements (${achCount()}/${ACH.length})</button><button data-act="settings">Settings</button>
-  <p class="sub" style="margin-top:1.5em">${st.runs ? `Nights survived: ${st.wins} of ${st.runs}${st.best ? ' · Best time ' + fmtT(st.best) : ''} · ` : ''}Best played with headphones, in the dark.</p>
+  <button data-act="forest" class="primary">Enter the woods</button>
+  <div class="tmenu"><button data-act="shared">Today's night &amp; codes</button><button data-act="help">How to play</button><button data-act="best">Bestiary (${S.shot.length}/${POOL.length})</button><button data-act="coll">Collection (${collCount()}/${COLL_MAX})</button><button data-act="ach">Achievements (${achCount()}/${ACH.length})</button><button data-act="settings">Settings</button></div>
+  <p class="sub" style="margin-top:.8em">${st.runs ? `Nights survived: ${st.wins} of ${st.runs}${st.best ? ' · Best time ' + fmtT(st.best) : ''} · ` : ''}Best played with headphones, in the dark.</p>
   <p class="save">${saveStatus()}</p><div id="gsiBtn"></div>`, 'title');
   renderGsi();
 }
@@ -3684,6 +3690,116 @@ function showDead() {
 }
 
 /* =====================================================================
+   TITLE SCENE: a cabin at the edge of the woods, the gate's beam on the hill behind,
+   and now and then, when the lights flicker, something standing by the trees.
+   ===================================================================== */
+const TSC = { bg: null, fog: null, stars: [], next: 8, seq: null, last: 0 };
+function tsBuild() {
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
+  const R = mulberry(4242);
+  // sky: deep night, warmer violet low down where the gate is
+  const sky = g.createLinearGradient(0, 0, 0, 130); sky.addColorStop(0, '#04050b'); sky.addColorStop(0.6, '#0d0b1c'); sky.addColorStop(1, '#1e1430');
+  g.fillStyle = sky; g.fillRect(0, 0, W, H);
+  for (let i = 0; i < 70; i++) TSC.stars.push([R() * W, R() * 95, 0.3 + R() * 0.7, R() * 6]);
+  // the moon, low over the trees on the right
+  g.fillStyle = 'rgba(220,215,190,0.08)'; g.beginPath(); g.arc(286, 30, 13, 0, 7); g.fill();
+  g.fillStyle = '#d8d2b8'; g.beginPath(); g.arc(286, 30, 7, 0, 7); g.fill();
+  g.fillStyle = '#b8b29a'; g.fillRect(283, 27, 2, 2); g.fillRect(288, 32, 2, 1);
+  // far hills, with the stone hill in the middle
+  const hill = (pts, col) => { g.fillStyle = col; g.beginPath(); g.moveTo(0, H); for (const [x, y] of pts) g.lineTo(x, y); g.lineTo(W, H); g.fill(); };
+  hill([[0, 112], [40, 104], [90, 108], [130, 100], [158, 88], [176, 84], [194, 89], [230, 101], [270, 98], [320, 106]], '#1c1630');
+  // the three stones on the hilltop
+  g.fillStyle = '#0a0810'; for (const x of [168, 176, 184]) g.fillRect(x, 80 - (x === 176 ? 2 : 0), 2, 5);
+  // tree lines: far ones small and lost in the haze, near ones big and black
+  const pine = (x, base, h, dark) => { const s = SP.pine[(R() * 3) | 0].canvas, w = h / 2; g.globalAlpha = 1; g.filter = `brightness(${dark})`; g.drawImage(s, Math.round(x - w / 2), Math.round(base - h), Math.round(w), Math.round(h)); g.filter = 'none'; };
+  for (let x = -6; x < W + 6; x += 5 + R() * 4) if (Math.abs(x - 176) > 14 || R() < 0.2) pine(x, 108 + R() * 6, 22 + R() * 14, 1.5);
+  g.fillStyle = 'rgba(60,45,90,0.3)'; g.fillRect(0, 80, W, 45);
+  for (let x = -10; x < W + 10; x += 8 + R() * 7) { if (x > 175 && x < 262) continue; pine(x, 132 + R() * 8, 48 + R() * 26, 1.9); }
+  // ground and the path up to the door
+  const gr = g.createLinearGradient(0, 128, 0, H); gr.addColorStop(0, '#10140f'); gr.addColorStop(1, '#070806');
+  g.fillStyle = gr; g.fillRect(0, 134, W, H - 134);
+  g.fillStyle = '#1f1912'; g.beginPath(); g.moveTo(208, 158); g.lineTo(218, 158); g.lineTo(250, H); g.lineTo(196, H); g.fill();
+  for (let i = 0; i < 300; i++) { g.fillStyle = R() < 0.5 ? '#0c100b' : '#161b13'; g.fillRect(R() * W, 136 + R() * 64, 1 + (R() * 2 | 0), 1); }
+  // the cabin
+  const cb = SP.cabin.canvas; TSC.cab = { x: 172, y: 99, k: 1.4 };
+  g.drawImage(cb, TSC.cab.x, TSC.cab.y, cb.width * TSC.cab.k, cb.height * TSC.cab.k);
+  // near trees framing the right edge, and bushes
+  for (const [x, b, h] of [[300, 176, 120], [322, 182, 140], [275, 166, 96]]) pine(x, b, h, 1.1);
+  { const d = SP.dead[0].canvas; g.filter = 'brightness(1.2)'; g.drawImage(d, 136, 70, 48, 96); g.filter = 'none'; }
+  for (let i = 0; i < 9; i++) { const s = SP.bush.canvas; g.filter = 'brightness(0.75)'; g.drawImage(s, 130 + R() * 190, 160 + R() * 34, 18, 12); g.filter = 'none'; }
+  TSC.bg = c;
+  // a soft fog strip that drifts across the treeline
+  const f = document.createElement('canvas'); f.width = W * 2; f.height = 40; const fg = f.getContext('2d');
+  for (let i = 0; i < 90; i++) { const x = R() * W * 2, y = 10 + R() * 20, r = 8 + R() * 18; const rg = fg.createRadialGradient(x, y, 0, x, y, r); rg.addColorStop(0, 'rgba(150,140,175,0.10)'); rg.addColorStop(1, 'rgba(150,140,175,0)'); fg.fillStyle = rg; fg.fillRect(x - r, y - r, r * 2, r * 2); }
+  TSC.fog = f;
+  // who can turn up, and roughly how tall they stand by the trees (in screen pixels)
+  TSC.mons = [[SP.still.idle, 46], [SP.widow.idle, 44], [SP.lensman.idle, 54], [SP.listener.idle, 44], [SP.shade.idle, 48], [SP.child.idle, 30],
+    [SP.guest.idle, 54], [SP.magpie.idle, 40], [SP.pathkeeper.idle, 48], [SP.lanternM.sig, 46], [SP.hound.turn, 24]];
+}
+function tsStart(now) {
+  const [spr, h] = TSC.mons[(Math.random() * TSC.mons.length) | 0];
+  const spots = [[270, 160], [154, 156], [292, 168]], [x, y] = spots[(Math.random() * spots.length) | 0];
+  TSC.seq = { t0: now, spr, h, x, y };
+}
+// the porch light's state during a sighting: it stutters, the figure is there, it stutters again and the figure is gone
+function tsLight(e) {
+  const off = [[0, 0.08], [0.16, 0.3], [0.36, 0.42], [3.3, 3.42], [3.5, 3.7], [3.78, 3.86]];
+  return off.some(([a, b]) => e >= a && e < b) ? 0 : 1;
+}
+function drawTitleScene(now) {
+  if (!TSC.bg) tsBuild();
+  const t = now / 1000;
+  if (!TSC.seq && t > TSC.next) tsStart(t);
+  let light = 1, mon = null;
+  if (TSC.seq) {
+    const e = t - TSC.seq.t0;
+    light = tsLight(e);
+    if (e >= 0.3 && e < 3.5) mon = TSC.seq;
+    if (e >= 0.3 && !TSC.seq.heard) { TSC.seq.heard = 1; if (AU.ctx && SFX.stoneBreath) SFX.stoneBreath(0.5, 0.25); }
+    if (e > 4) { TSC.seq = null; TSC.next = t + 50 + Math.random() * 25; }
+  }
+  // a small everyday flicker in the window too, so the big one doesn't come out of nowhere
+  const hum = 0.9 + Math.sin(t * 13) * 0.03 + Math.sin(t * 31) * 0.03 + (Math.random() < 0.004 ? -0.4 : 0);
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(TSC.bg, 0, 0);
+  // stars twinkle
+  for (const [x, y, b, ph] of TSC.stars) { const a = b * (0.6 + 0.4 * Math.sin(t * 1.7 + ph * 3)); ctx.fillStyle = `rgba(230,225,255,${a.toFixed(2)})`; ctx.fillRect(x | 0, y | 0, 1, 1); }
+  // the gate's beam on the hilltop: a bright core, a wide soft column, and a glow that breathes
+  const pulse = 0.75 + 0.25 * Math.sin(t * 1.3);
+  const col = ctx.createLinearGradient(162, 0, 190, 0); col.addColorStop(0, 'rgba(150,70,230,0)'); col.addColorStop(0.5, `rgba(170,90,255,${(0.22 * pulse).toFixed(3)})`); col.addColorStop(1, 'rgba(150,70,230,0)');
+  ctx.fillStyle = col; ctx.fillRect(162, 0, 28, 84);
+  ctx.fillStyle = `rgba(235,200,255,${(0.75 + 0.2 * pulse).toFixed(2)})`; ctx.fillRect(175, 0, 2, 84);
+  ctx.fillStyle = `rgba(190,120,255,${(0.35 * pulse).toFixed(2)})`; ctx.fillRect(174, 0, 1, 84); ctx.fillRect(177, 0, 1, 84);
+  const halo = ctx.createRadialGradient(176, 82, 0, 176, 82, 34); halo.addColorStop(0, `rgba(200,130,255,${(0.45 * pulse).toFixed(2)})`); halo.addColorStop(1, 'rgba(120,50,200,0)');
+  ctx.fillStyle = halo; ctx.fillRect(140, 48, 72, 68);
+  // drifting fog over the far trees
+  const fx = -((t * 4) % W);
+  ctx.globalAlpha = 0.9; ctx.drawImage(TSC.fog, fx, 100); ctx.drawImage(TSC.fog, fx + W * 2, 100); ctx.globalAlpha = 1;
+  // the window and the warm light it throws on the ground
+  const L = light * hum, wx = TSC.cab.x + 15 * TSC.cab.k, wy = TSC.cab.y + 28 * TSC.cab.k;
+  if (L > 0.05) {
+    const wg = ctx.createRadialGradient(wx, wy, 0, wx, wy, 26); wg.addColorStop(0, `rgba(255,200,110,${(0.35 * L).toFixed(2)})`); wg.addColorStop(1, 'rgba(255,180,90,0)');
+    ctx.fillStyle = wg; ctx.fillRect(wx - 26, wy - 26, 52, 52);
+    const pg = ctx.createRadialGradient(wx + 6, 166, 0, wx + 6, 166, 34); pg.addColorStop(0, `rgba(255,190,100,${(0.16 * L).toFixed(2)})`); pg.addColorStop(1, 'rgba(255,190,100,0)');
+    ctx.fillStyle = pg; ctx.fillRect(wx - 30, 140, 72, 40);
+  } else {
+    // light out: the window goes black
+    ctx.fillStyle = '#120c08'; ctx.fillRect(TSC.cab.x + 11 * TSC.cab.k, TSC.cab.y + 25 * TSC.cab.k, 8 * TSC.cab.k, 6 * TSC.cab.k);
+  }
+  // the visitor, half in the dark at the edge of the trees
+  if (mon) {
+    const s = mon.spr.canvas, w = s.width * mon.h / s.height;
+    ctx.filter = `brightness(${light ? 0.55 : 0.3})`;
+    ctx.drawImage(s, Math.round(mon.x - w / 2), Math.round(mon.y - mon.h), Math.round(w), mon.h);
+    ctx.filter = 'none';
+  }
+  // the whole night dips when the light goes
+  if (light === 0) { ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(0, 0, W, H); }
+  // film grain
+  for (let i = 0; i < 120; i++) { ctx.fillStyle = Math.random() < 0.5 ? 'rgba(0,0,0,0.25)' : 'rgba(255,255,255,0.04)'; ctx.fillRect((Math.random() * W) | 0, (Math.random() * H) | 0, 1, 1); }
+}
+
+/* =====================================================================
    MAIN LOOP
    ===================================================================== */
 let last = performance.now();
@@ -3691,7 +3807,7 @@ function loop(now) {
   requestAnimationFrame(loop);
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   musicTick(dt, G && G.mode === 'play' ? (G.fear || 0) : 0, !!G && (G.mode === 'play' || G.mode === 'paused'));
-  if (!G) return;
+  if (!G) { drawTitleScene(now); return; }
   if (G.mode === 'play') {
     update(G.manualOpen ? dt * 0.3 : dt); // reading slows the world down, but does not stop it
     if (G.mode !== 'play') return;
