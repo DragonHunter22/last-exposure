@@ -1488,8 +1488,8 @@ function lock(user) {
   if (locked || (lockFailed && !user)) return;
   try {
     const r = cv.requestPointerLock && (cv.requestPointerLock({ unadjustedMovement: true }) || null);
-    if (r && r.catch) r.catch(() => { try { const r2 = cv.requestPointerLock(); if (r2 && r2.catch) r2.catch(() => { lockFailed = true; }); } catch (e) { lockFailed = true; } });
-  } catch (e) { lockFailed = true; }
+    if (r && r.catch) r.catch(() => { try { const r2 = cv.requestPointerLock(); if (r2 && r2.catch) r2.catch(() => { if (user) lockFailed = true; }); } catch (e) { if (user) lockFailed = true; } });
+  } catch (e) { if (user) lockFailed = true; }
 }
 function unlock() { if (document.pointerLockElement) { G && (G.suppressPause = true); document.exitPointerLock(); } }
 document.addEventListener('pointerlockchange', () => {
@@ -1502,6 +1502,7 @@ document.addEventListener('pointerlockerror', () => { lockFailed = true; });
 cv.addEventListener('mousedown', e => {
   audioInit();
   if (!G || G.mode !== 'play' || G.manualOpen) return;
+  if (!locked && !lockFailed) { lock(true); e.preventDefault(); return; }
   if (!locked) lock(true);
   if (e.button === 2) { G.camUp = true; G.rmb = true; }
   else if (e.button === 0 && G.camUp) takePhoto();
@@ -1519,6 +1520,8 @@ window.addEventListener('mousemove', e => {
   mouseDX += e.movementX || 0;
   mouseDY += e.movementY || 0;
   if (locked) { mouseEdge = mouseEdgeY = 0; return; }
+  // not captured, but it could be: the view stays still until you click (the prompt says so)
+  if (!lockFailed) { mouseDX = mouseDY = 0; mouseEdge = mouseEdgeY = 0; return; }
   const r = cv.getBoundingClientRect(), fx = (e.clientX - r.left) / r.width, fy = (e.clientY - r.top) / r.height;
   mouseEdge = fx < 0.12 ? -(0.12 - fx) / 0.12 : fx > 0.88 ? (fx - 0.88) / 0.12 : 0;
   mouseEdgeY = fy < 0.1 ? -(0.1 - fy) / 0.1 : fy > 0.9 ? (fy - 0.9) / 0.1 : 0;
@@ -1600,12 +1603,12 @@ function update(dt) {
   // ----- turning -----
   let turn = 0;
   if (keys.ArrowLeft) turn -= 1; if (keys.ArrowRight) turn += 1;
-  if (!locked && !G.manualOpen) turn += clamp(mouseEdge, -1, 1) * 1.2;
+  if (!locked && lockFailed && !G.manualOpen) turn += clamp(mouseEdge, -1, 1) * 1.2;
   G.ang += turn * 2.3 * dt * (G.camUp ? 0.6 : 1) + mouseDX * 0.0025 * S.set.sens * (G.camUp ? 0.6 : 1);
   mouseDX = 0;
   // looking up/down: shifts the horizon (pitch in screen pixels; positive = looking up)
   let tilt = -mouseDY * 0.35 * S.set.sens * (S.set.invert ? -1 : 1) * (G.camUp ? 0.6 : 1);
-  if (!locked && !G.manualOpen) tilt -= clamp(mouseEdgeY, -1, 1) * 110 * dt;
+  if (!locked && lockFailed && !G.manualOpen) tilt -= clamp(mouseEdgeY, -1, 1) * 110 * dt;
   if (keys.PageUp) tilt += 110 * dt; if (keys.PageDown) tilt -= 110 * dt;
   // the view tilts all the way: straight up into the canopy and sky, straight down at your feet
   const pmax = G.forest ? 330 : 200;
