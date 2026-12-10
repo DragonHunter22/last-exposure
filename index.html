@@ -122,6 +122,46 @@ button:focus-visible{outline:2px solid #f0cf8a;outline-offset:2px}
 #manual .redact{background:#2a1f14;color:#2a1f14;user-select:none}
 #manual .note{font-size:.8em;font-style:italic;margin-top:.4em}
 #manual .msg{min-height:1.3em;color:#8a1a10;font-size:.85em}
+/* the clue-matching page: roomy, with the steps spelled out */
+#manual{line-height:1.5;padding:2.5% 3.5%}
+#manual h2{margin:0 0 .2em}
+#manual .howto{display:flex;gap:.8em;list-style:none;counter-reset:step;padding:0;margin:.6em 0 1.1em;font-size:.86em}
+#manual .howto li{counter-increment:step;flex:1;position:relative;background:#d8c9a4;border:1px solid #9a8462;padding:.55em .8em .55em 2.5em;line-height:1.4}
+#manual .howto li::before{content:counter(step);position:absolute;left:.7em;top:.55em;width:1.35em;height:1.35em;border-radius:50%;background:#2a1f14;color:#f3e6c8;text-align:center;line-height:1.35em;font-size:.9em;font-weight:bold}
+#manual .cols{gap:3%}
+#manual .clist{width:36%}
+#manual h4{margin:0 0 .6em;font-size:.78em;letter-spacing:.16em;text-transform:uppercase;color:#5a4428}
+#manual h4.gap{margin-top:1.4em}
+#manual .clue{margin:0 0 .55em;padding:.6em .8em;line-height:1.4;cursor:pointer}
+#manual .clue b{display:block;font-size:.95em;margin-bottom:.2em}
+#manual .clue span{display:block;font-size:.88em;color:#4a3a26}
+#manual .clue:hover{background:#efe2bf}
+#manual .clue.sel{background:#7a2a1a;color:#f3e6c8;box-shadow:0 0 0 2px #2a1f14}
+#manual .clue.sel span{color:#f3e6c8}
+#manual .clue.done{opacity:.65;text-decoration:none;padding:.35em .8em;margin-bottom:.35em;background:#d2c39e}
+#manual .clue.done b{display:inline;font-size:.85em;font-weight:normal}
+#manual .clue.done small{float:right;color:#5a4428;font-size:.75em;letter-spacing:.08em}
+#manual .clue.wait{opacity:.5;cursor:default}
+#manual .empty{font-size:.85em;font-style:italic;color:#5a4428;line-height:1.5}
+#manual .ask{position:sticky;top:0;z-index:2;background:#2a1f14;color:#f3e6c8;padding:.75em 1em;margin:0 0 .8em;line-height:1.5;font-size:.9em;box-shadow:0 3px 8px rgba(0,0,0,.3)}
+#manual .ask p{margin:.35em 0;font-style:italic}
+#manual .ask.ok{background:#2f4a22}
+#manual .ask.no{background:#6a2418}
+#manual .ask .link{color:#f0cf8a;font-family:inherit;margin-left:.4em}
+#manual .entry{position:relative;margin:0 0 .7em;padding:.65em 1em;cursor:default}
+#manual .entry.locked{background:#cfbf98}
+#manual .ehead{display:flex;align-items:baseline;gap:.7em}
+#manual .ehead .num{min-width:2em;font-size:.75em;color:#6a5440;letter-spacing:.05em}
+#manual .ehead h3{flex:1;margin:0;font-size:.95em}
+#manual .dots{color:#7a2a1a;letter-spacing:.2em;font-size:.85em;white-space:nowrap}
+#manual .entry p{margin:.4em 0 .4em 2.7em;font-size:.88em;line-height:1.5}
+#manual .entry p.hint{font-size:.82em;margin-top:.25em}
+#manual .entry p.more{font-size:.78em;font-style:italic;color:#6a5440}
+#manual .elist.picking .entry{cursor:pointer;outline:1px dashed #7a2a1a}
+#manual .elist.picking .entry:hover{outline:3px solid #7a2a1a;background:#efe2bf}
+#manual .pickme{position:absolute;right:.8em;bottom:.6em;background:#7a2a1a;color:#f3e6c8;font-size:.75em;padding:.15em .7em;opacity:0}
+#manual .elist.picking .entry:hover .pickme{opacity:1}
+#manual .foot{margin-top:1em;font-size:.8em;font-style:italic;color:#5a4428}
 button{font:inherit;background:#1a1410;color:#e0d4b8;border:1px solid #6a5440;padding:.45em 1.2em;margin:.3em;cursor:pointer}
 button:hover{background:#3a2a1e}
 button:disabled{opacity:.35;cursor:default}
@@ -778,7 +818,7 @@ const ENTRIES = [
     extra: 'Dead trees. Always check the dead trees.' },
   { id: 'lensman', num: 'VI', title: 'THE LENSMAN',
     rule: 'You cannot see it with your eyes. <span class="red">LOOK THROUGH THE CAMERA</span> (raise it with SPACE) and it is there, walking toward you. Then walk away from it. It is slow, but it never stops.',
-    detail: 'Listen for its footsteps: heavy, slow, never in a hurry. When the steps are close, raise the camera. Up close, it reaches for the lens. That is the shot.',
+    detail: 'Listen for its footsteps: heavy, slow, never in a hurry. When you hear a lens whirring, it is close: raise the camera. If it grabs you, pull away at once. Up close, it reaches for the lens. That is the shot.',
     extra: 'If you leave it far behind, it does not walk the whole way. It is simply closer the next time you look.' },
   { id: 'listener', num: 'VII', title: 'THE LISTENER',
     rule: 'It is blind and hunts by sound. When the clicking starts, it is listening: <span class="red">STAND STILL UNTIL THE CLICKING STOPS.</span> Move while it listens and it comes for you.',
@@ -1283,6 +1323,7 @@ const SFX = {
   sealed() { for (const [d, f] of [[0, 261.6], [0.3, 329.6], [0.6, 392], [0.9, 523.3]]) tone(f, 2.4, 'triangle', 0.07, null, 0, d); },
   door() { tone(80, 0.5, 'sawtooth', 0.06, 60); nz(0.5, 'bandpass', 500, 6, 0.2); },
   // ----- the new arrivals -----
+  focus(pan, v) { tone(700, 0.35, 'square', 0.028 * v, 1350, pan); nz(0.02, 'highpass', 3500, 1, 0.16 * v, pan, 0.36); nz(0.02, 'highpass', 3500, 1, 0.12 * v, pan, 0.46); },
   heavyStep(pan, v) { tone(48, 0.22, 'sine', 0.5 * v, 34, pan); nz(0.14, 'lowpass', 260, 1, 0.5 * v, pan); },
   clicks(pan, v) { for (let i = 0; i < 7; i++) { nz(0.012, 'bandpass', 3200 + Math.random() * 1200, 8, 1.1 * v, pan, i * (0.09 + Math.random() * 0.04)); } },
   rumble(pan, v) { tone(38, 1.4, 'sawtooth', 0.22 * v, 30, pan); nz(1.4, 'lowpass', 140, 1, 0.9 * v, pan); },
@@ -1642,6 +1683,7 @@ function update(dt) {
     else if (m.type === 'hanged') danger = Math.max(danger, updHanged(m, d, p, mdt, lidClosed, reading));
     else if (NEWUPD[m.type]) danger = Math.max(danger, NEWUPD[m.type](m, d, p, mdt, lidClosed, reading));
     if (G.mode !== 'play') return;
+    footstep(m, rd);
   }
   if (R) {
     updRitual(dt); if (G.mode !== 'play') return;
@@ -2022,7 +2064,7 @@ function interact() {
     best.glow = 0; return;
   }
   const c = CLUES[best.id];
-  if (!S.clues.includes(best.id)) { S.clues.push(best.id); save(); showReading('Clue: ' + c.name, c.text, 'Added to your manual for good. Press TAB to link it to an entry.'); }
+  if (!S.clues.includes(best.id)) { S.clues.push(best.id); save(); showReading('Clue: ' + c.name, c.text, 'Saved to your manual. Press TAB and match it to the creature it sounds like.'); }
   else showReading(c.name, c.text, 'You already have this in your manual. You never need to find it again.');
   best.glow = 0;
 }
@@ -2612,6 +2654,33 @@ function hangedAct(m, d, p, dt, lidClosed, reading) {
    THE NEW ARRIVALS
    ===================================================================== */
 // monsters that keep acting however far away you are (the rest doze when you are 30+ units off)
+/* ---------- footsteps: each creature sounds different, and louder the closer it gets ---------- */
+// [stride between steps, how far you can hear it, caption, the sound]
+const FOOT = {
+  hound: [0.55, 16, 'paws padding', (p, v) => { nz(0.03, 'bandpass', 900, 2, 0.4 * v, p); nz(0.012, 'highpass', 4200, 1, 0.25 * v, p, 0.025); }],
+  stillman: [0.8, 18, 'stone feet grinding', (p, v) => { tone(62, 0.14, 'sine', 0.5 * v, 40, p); nz(0.14, 'bandpass', 600, 1.5, 0.45 * v, p); }],
+  widow: [0.6, 15, 'skirts rustling', (p, v) => { nz(0.28, 'bandpass', 2300, 0.8, 0.2 * v, p); nz(0.04, 'lowpass', 420, 1, 0.22 * v, p, 0.06); }],
+  lantern: [0.7, 16, 'shuffling feet, a lamp rattling', (p, v) => { nz(0.2, 'bandpass', 520, 1, 0.3 * v, p); tone(1750, 0.05, 'sine', 0.025 * v, null, p, 0.04); }],
+  hanged: [0.6, 15, 'feet dragging, a rope trailing', (p, v) => { nz(0.24, 'bandpass', 800, 1.2, 0.3 * v, p); tone(150, 0.22, 'sawtooth', 0.025 * v, 120, p); }],
+  lensman: [0.9, 28, 'heavy footsteps', (p, v) => { tone(46, 0.28, 'sine', 0.75 * v, 32, p); nz(0.16, 'lowpass', 240, 1, 0.65 * v, p); nz(0.02, 'bandpass', 1500, 4, 0.14 * v, p, 0.12); }],
+  listener: [0.45, 15, 'quick tapping feet', (p, v) => { nz(0.02, 'bandpass', 1800, 5, 0.35 * v, p); nz(0.02, 'bandpass', 1600, 5, 0.28 * v, p, 0.07); }],
+  burrower: [1.1, 14, 'earth churning', (p, v) => { nz(0.32, 'lowpass', 180, 1, 0.55 * v, p); tone(40, 0.3, 'sine', 0.3 * v, 30, p); }],
+  shade: [0.9, 14, 'something dragging through the leaves', (p, v) => { nz(0.4, 'bandpass', 320, 0.7, 0.26 * v, p); }],
+  child: [0.4, 14, 'small bare feet', (p, v) => { nz(0.025, 'bandpass', 1300, 2, 0.26 * v, p); }],
+  guest: [0.75, 18, 'hard shoes', (p, v) => { nz(0.02, 'highpass', 2600, 1, 0.32 * v, p); tone(190, 0.05, 'triangle', 0.13 * v, 120, p); }],
+  magpie: [0.9, 16, 'wings flapping', (p, v) => { nz(0.08, 'bandpass', 700, 1, 0.32 * v, p); nz(0.06, 'bandpass', 950, 1, 0.26 * v, p, 0.07); }]
+};
+function footstep(m, rd) {
+  const f = FOOT[m.type];
+  if (!f || m.isRoots) return;
+  if (m.fx == null) { m.fx = m.x; m.fy = m.y; m.fd = 0; return; }
+  const mv = Math.hypot(m.x - m.fx, m.y - m.fy); m.fx = m.x; m.fy = m.y;
+  if (mv > 2) return; // it didn't walk there
+  m.fd += mv; if (m.fd < f[0]) return; m.fd = 0;
+  if (rd > f[1] || !G.forest && rd > 12) return;
+  const v = Math.pow(1 - rd / f[1], 1.5); if (v < 0.03) return;
+  const pan = panOf(m); f[3](pan, v); caption(f[2], pan, v);
+}
 const NO_SLEEP = new Set(['stillman', 'lensman', 'burrower', 'tide', 'child', 'guest']);
 function awayFrom(m, sp, dt) { const a = Math.atan2(m.y - G.py, m.x - G.px); fmove(m, m.x + Math.cos(a) * 3, m.y + Math.sin(a) * 3, sp * dt); }
 function freeSpotNear(cx, cy, dMin, dMax, aCenter, aSpread, test) {
@@ -2652,18 +2721,28 @@ function fearsome(m) {
 /* ---------- The Lensman: only there through the camera ---------- */
 function updLensman(m, d, p, dt) {
   const pan = panOf(m);
-  if (m.state === 'attack') { m.pose = 'attack'; m.t -= dt; if (m.t <= 0) { die('lensman'); return 1; } return 1; }
+  if (m.state === 'attack') {
+    // it has hold of you: get away now, or it takes its picture
+    m.pose = 'attack'; m.t -= dt;
+    if (d > 1.8) { m.state = 'walk'; m.cool = 2.5; toast('You tear free of its grip.', 2); return 0.8; }
+    if (m.t <= 0) { die('lensman'); return 1; }
+    return 1;
+  }
+  m.cool = Math.max(0, (m.cool || 0) - dt);
   m.jumpT = (m.jumpT == null ? 30 : m.jumpT) - dt;
   // left far behind, it does not walk the whole way: it is simply closer the next time you look
   if (d > 20 && m.jumpT <= 0) {
     m.jumpT = 35 + Math.random() * 20;
     const s = freeSpotNear(G.px, G.py, 12, 14, G.ang + Math.PI, 1.6); if (s) { m.x = s[0]; m.y = s[1]; }
   }
-  moveField(m, G.pf, 0.85 * dt, true);
-  m.stepT = (m.stepT || 0) - dt;
-  if (m.stepT <= 0) { m.stepT = 1.05; if (d < 20) SFX.heavyStep(pan, volOf(m, 20)); }
+  if (m.cool <= 0) moveField(m, G.pf, 0.85 * dt, true);
+  // a lens whirring as it focuses on you, faster the closer it is: the warning to turn around
+  m.focT = (m.focT || 0) - dt;
+  if (d < 8 && m.focT <= 0) { m.focT = 0.6 + d * 0.25; SFX.focus(pan, clamp(1.15 - d / 8, 0.3, 1)); }
+  if (d < 6 && (m.warned || 0) < 2 && !m.warnNow) { m.warnNow = true; m.warned = (m.warned || 0) + 1; toast('Heavy steps and a whirring lens, close behind you. Raise the camera and back away.', 4, true); }
+  if (d > 12) m.warnNow = false;
   m.pose = d < 4 ? 'sig' : (G.camUp && p.on && d < 12) ? 'turn' : 'idle';
-  if (d < 1.0) { m.state = 'attack'; m.t = 0.5; SFX.screamNew('lensman', pan, 1); }
+  if (d < 1.0 && m.cool <= 0) { m.state = 'attack'; m.t = 1.2; SFX.screamNew('lensman', pan, 1); toast('<span class="red">A cold hand closes on your shoulder.</span> Get away from it!', 1.5, true); }
   return d < 10 ? clamp(1 - d / 10, 0.15, 0.9) : 0;
 }
 /* ---------- The Listener: freeze while it listens ---------- */
@@ -3437,7 +3516,7 @@ function clearToasts() { TQ.length = 0; toastCur = null; clearTimeout(toastTimer
 /* ---------- captions: what you can hear, written down ---------- */
 const CAP = { growl: 'growling', yelp: 'a yelp', pant: 'panting', scrape: 'stone scraping', whisper: 'whispering', sniff: 'sniffing', whine: 'whining',
   lowGrowl: 'a low growl', crunch: 'bones crunching', cry: 'a woman weeping', hum: 'a child humming', crack: 'twigs snapping', stoneBreath: 'stone breathing',
-  moan: 'a moan', creak: 'wood creaking', lanternCall: 'someone calling to you', lanternChime: 'a chime', rope: 'a rope creaking', heavyStep: 'heavy footsteps',
+  moan: 'a moan', creak: 'wood creaking', lanternCall: 'someone calling to you', lanternChime: 'a chime', rope: 'a rope creaking', heavyStep: 'heavy footsteps', focus: 'a lens whirring',
   clicks: 'clicking', rumble: 'rumbling underground', hiss: 'hissing', tideVoices: 'voices in the fog', giggle: 'a child giggling', caw: 'cawing',
   rootCreak: 'roots creaking', scratch: 'scratching', branch: 'a branch snaps', stoneRing: 'stone ringing softly', thrum: 'a low thrum' };
 const capLines = new Map();
@@ -3643,7 +3722,7 @@ const HINTS = { hound: 'eyeless dogs, gnawed bones, claw marks', stillman: 'a gr
 const clueWait = {};
 let manualTab = 'clues';
 function manualTabs() {
-  return `<div class="tabs"><button data-tab="clues" class="${manualTab === 'clues' ? 'on' : ''}">Clues &amp; entries</button><button data-tab="notes" class="${manualTab === 'notes' ? 'on' : ''}">Notes (${S.notes.length})</button></div>`;
+  return `<div class="tabs"><button data-tab="clues" class="${manualTab === 'clues' ? 'on' : ''}">Clues</button><button data-tab="notes" class="${manualTab === 'notes' ? 'on' : ''}">Notes (${S.notes.length})</button></div>`;
 }
 function renderNotes() {
   // the journal is true every night, so it goes with tonight's notes once you have it
@@ -3663,42 +3742,60 @@ function renderNotes() {
 }
 function renderManual() {
   if (manualTab === 'notes') return renderNotes();
-  const picking = selClue && CLUES[selClue];
-  let h = `<h2>THE MANUAL</h2>${manualTabs()}<div class="note">Clues and links are kept for good, so you never need to find them again. Select a clue on the left, then the entry it belongs to. Each entry says what it is about. Correct links reveal how to survive. <b>Time slows while you read, but it does not stop.</b></div><div class="msg">${manualMsg}</div><div class="cols"><div class="clist"><b>CLUES</b>`;
-  if (!S.clues.length) h += `<p class="note">No clues yet. Press E near anything strange. Photographs of monsters count too.</p>`;
-  const now = performance.now();
-  for (const id of S.clues) {
-    const done = !!S.links[id], wait = clueWait[id] > now;
-    h += `<button class="clue ${done ? 'done' : ''} ${wait ? 'wait' : ''} ${selClue === id ? 'sel' : ''}" data-clue="${id}" ${wait ? 'disabled' : ''}>${CLUES[id].name}</button>`;
+  const picking = selClue && CLUES[selClue], now = performance.now();
+  const open = S.clues.filter(id => !S.links[id]), matched = S.clues.filter(id => S.links[id]);
+  let h = `<h2>THE MANUAL</h2>${manualTabs()}`;
+  h += `<ol class="howto"><li><b>Pick a clue</b> you found in the woods or the cabins.</li><li><b>Read it</b>, then pick the creature page it sounds like.</li><li>Each right match <b>uncovers a line</b> on how to survive that creature.</li></ol>`;
+  h += `<div class="cols"><div class="clist"><h4>Clues to match (${open.length})</h4>`;
+  if (!S.clues.length) h += `<p class="empty">Nothing yet. Press E on anything strange you find. Photos of creatures count too.</p>`;
+  else if (!open.length) h += `<p class="empty">All matched. Find more clues to uncover more.</p>`;
+  for (const id of open) {
+    const wait = clueWait[id] > now;
+    h += `<button class="clue ${wait ? 'wait' : ''} ${selClue === id ? 'sel' : ''}" data-clue="${id}" ${wait ? 'disabled' : ''}><b>${CLUES[id].name}</b><span>${wait ? 'Try this one again in a moment.' : CLUES[id].text}</span></button>`;
   }
-  h += `</div><div class="elist ${picking ? 'picking' : ''}"><b>ENTRIES</b>`;
+  if (matched.length) {
+    h += `<h4 class="gap">Matched (${matched.length})</h4>`;
+    for (const id of matched) { const en = ENTRIES.find(x => x.id === CLUES[id].mon); h += `<button class="clue done" data-clue="${id}"><b>${CLUES[id].name}</b><small>${en ? en.title : ''}</small></button>`; }
+  }
+  h += `</div><div class="elist ${picking ? 'picking' : ''}">`;
+  if (picking) h += `<div class="ask"><b>Which creature is this about?</b><p>${quoted(CLUES[selClue].text)}</p>Pick its page below. <button class="link" data-cancel="1">Cancel</button></div>`;
+  else if (manualMsg) h += `<div class="ask ${manualMsgK}">${manualMsg}</div>`;
+  else h += `<h4>Creature pages</h4>`;
   for (const en of ENTRIES) {
-    const p = entryProgress(en.id);
-    h += `<div class="entry" data-entry="${en.id}"><h3>ENTRY ${en.num} — ${p >= 1 ? en.title : '????'}</h3>`;
-    if (p < 1) h += `<p class="hint">About: ${HINTS[en.id]}</p>`;
-    h += `<p>${p >= 1 ? en.rule : redact(30) + ' ' + redact(22) + ' ' + redact(26)}</p>`;
-    h += `<p>${p >= 2 ? en.detail : redact(24) + ' ' + redact(18)}</p>`;
-    h += `<p>${p >= 3 ? en.extra : redact(20)}</p>`;
+    const p = Math.min(3, entryProgress(en.id)), lines = [en.rule, en.detail, en.extra];
+    h += `<div class="entry ${p ? '' : 'locked'}" data-entry="${en.id}"><div class="ehead"><span class="num">${en.num}</span><h3>${p ? en.title : 'Unknown creature'}</h3><span class="dots" title="${p} of 3 lines uncovered">${'●'.repeat(p)}${'○'.repeat(3 - p)}</span></div>`;
+    if (p < 3) h += `<p class="hint">Clues about: ${HINTS[en.id]}</p>`;
+    for (let i = 0; i < p; i++) h += `<p>${lines[i]}</p>`;
+    if (p < 3) h += `<p class="more">${3 - p} more ${3 - p > 1 ? 'lines' : 'line'} to uncover</p>`;
+    if (picking) h += `<span class="pickme">It's this one</span>`;
     h += `</div>`;
   }
-  h += `</div></div><p class="note">TAB or ESC to close.</p>`;
+  h += `</div></div><p class="foot">Clues and matches are kept for good. Time slows while the manual is open, but it doesn't stop. TAB or ESC to close.</p>`;
   $('manual').innerHTML = h;
 }
+let manualMsgK = '';
+const quoted = s => /^["“]/.test(s) ? s : `"${s}"`;
 $('manual').addEventListener('click', e => {
   const tb = e.target.closest('[data-tab]');
   if (tb) { manualTab = tb.dataset.tab; selClue = null; manualMsg = ''; SFX.click(); renderManual(); return; }
+  if (e.target.closest('[data-cancel]')) { selClue = null; manualMsg = ''; SFX.click(); renderManual(); return; }
   const c = e.target.closest('[data-clue]'), en = e.target.closest('[data-entry]');
   if (c && S.links[c.dataset.clue]) {
-    // a linked clue can still be reread
+    // a matched clue can still be reread
     const cl = CLUES[c.dataset.clue], ent = ENTRIES.find(x => x.id === cl.mon);
-    selClue = null; manualMsg = `<b>${cl.name}:</b> <span style="color:#2a1f14;font-weight:normal">${cl.text}</span><br>Linked to entry ${ent ? ent.num : ''}.`; SFX.click(); renderManual(); return;
+    selClue = null; manualMsgK = ''; manualMsg = `<b>${cl.name}</b><p>${quoted(cl.text)}</p>Matched to ${ent ? ent.title : 'its page'}.`; SFX.click(); renderManual(); return;
   }
-  if (c) { selClue = c.dataset.clue; manualMsg = `<b>${CLUES[selClue].name}:</b> <span style="color:#2a1f14;font-weight:normal">${CLUES[selClue].text}</span><br>Now click the entry it belongs to.`; SFX.click(); renderManual(); return; }
+  if (c) { selClue = selClue === c.dataset.clue ? null : c.dataset.clue; manualMsg = ''; SFX.click(); renderManual(); return; }
   if (en && selClue) {
-    if (CLUES[selClue].mon === en.dataset.entry) { S.links[selClue] = true; save(); manualMsg = 'The handwriting on the page grows clearer.'; SFX.pick(); }
-    else {
+    const ent = ENTRIES.find(x => x.id === en.dataset.entry);
+    if (CLUES[selClue].mon === en.dataset.entry) {
+      S.links[selClue] = true; save(); SFX.pick();
+      const p = Math.min(3, entryProgress(ent.id));
+      manualMsgK = 'ok'; manualMsg = `<b>That's a match.</b> ${p >= 3 ? `You now know everything about ${ent.title}.` : `A new line about ${p > 1 ? ent.title : 'this creature'} is readable.`}`;
+    } else {
       // a wrong guess smudges the ink: that clue can't be tried again for a few seconds
-      const id = selClue; clueWait[id] = performance.now() + 5000; manualMsg = 'That clue does not fit this entry. The ink smudges: you can try that clue again in a few seconds.'; SFX.deny();
+      const id = selClue; clueWait[id] = performance.now() + 5000; SFX.deny();
+      manualMsgK = 'no'; manualMsg = `<b>Not quite.</b> That clue isn't about this creature. Have another look at the "Clues about" lines and try a different page in a few seconds.`;
       setTimeout(() => { if (G && G.manualOpen) renderManual(); }, 5100);
     }
     selClue = null; renderManual();
@@ -3818,7 +3915,7 @@ function showHelp() {
   <ol class="steps">
    <li><b>Search the cabins.</b> Each one has a note. Together they tell you which creatures came through the gate, and which one was always here.</li>
    <li><b>Photograph the creatures.</b> A good photo reveals that creature's rune.</li>
-   <li><b>Read your manual</b> (TAB). Link the clues you find to its entries and it tells you how to survive each creature.</li>
+   <li><b>Read your manual</b> (TAB). Match each clue you find to the creature it sounds like, and the manual tells you how to survive it.</li>
    <li><b>Go to the stones on the hill</b> (the violet light) and carve the runes of the 3 that came through, before the gate opens. One mistake is forgiven, but it drags the moon forward.</li>
   </ol>
   <p class="tip">Your first nights are gentler: fewer kinds of creature wake. After your first win, a second creature that was always here joins the night, so read the notes carefully.</p>
@@ -3831,7 +3928,7 @@ function showHelp() {
   <b>T</b><span>Flashlight on/off</span>
   <b>E</b><span>Examine clues, read notes, open doors, hide in a hunter\'s burrow (hold W inside to peek out), carve runes at the stones</span>
   <b>N</b><span>Map (once you find it)</span>
-  <b>TAB / M</b><span>Open the manual — link clues to entries to learn the rules</span>
+  <b>TAB / M</b><span>Open the manual: match clues to creatures to learn how to survive them</span>
   <b>B</b><span>Blink (rests your eyes; matters for some creatures)</span>
   <b>H</b><span>Show or hide the key list at the edges of the screen (more keys appear there once you need them)</span>
   <b>ESC</b><span>Pause (settings, achievements)</span></div>
